@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">D Almeda Store</string>
+
+    <!-- Navigation -->
+    <string name="nav_ledger">Ledger</string>
+    <string name="nav_price_list">Price List</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Ledger home -->
+    <string name="ledger_title">Credit Ledger</string>
+    <string name="ledger_empty_title">No customers yet</string>
+    <string name="ledger_empty_body">Customers you register will appear here with their outstanding balance.</string>
+    <string name="search_customers_hint">Search by name or phone</string>
+
+    <!-- Price list -->
+    <string name="price_list_title">Price List</string>
+    <string name="price_list_empty_title">No products yet</string>
+    <string name="price_list_empty_body">Products and their prices will appear here, grouped by category.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_section_build">Build status</string>
+    <string name="settings_app_version">App version</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_storage_value">On this device only (offline)</string>
+
+    <!-- Ledger language used across the app -->
+    <string name="label_credit">Credit given</string>
+    <string name="label_payment">Payment received</string>
+    <string name="label_outstanding">Outstanding</string>
+    <string name="label_advance">Advance</string>
+    <string name="label_settled">Settled</string>
+    <string name="cd_clear_search">Clear search</string>
+</resources>
