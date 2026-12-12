@@ -1,9 +1,9 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11 and below. Android's own auto-backup is a safety net only;
      the app's explicit backup/restore arrives in Phase 6. -->
 <full-backup-content>
     <include domain="database" path="." />
     <include domain="sharedpref" path="." />
-    <!-- Customer photos (Phase 2) can be large; they are covered by the app's own backup. -->
-    <exclude domain="file" path="customer_photos/" />
+    <!-- Customer photos are covered by the app's own backup. -->
 </full-backup-content>
