@@ -1,4 +1,3 @@
-
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12+. Cloud backup keeps the ledger database; device-to-device transfer copies everything. -->
 <data-extraction-rules>
