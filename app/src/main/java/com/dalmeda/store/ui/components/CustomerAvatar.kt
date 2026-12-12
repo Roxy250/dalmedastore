@@ -1,3 +1,4 @@
+
 package com.dalmeda.store.ui.components
 
 import androidx.compose.foundation.Image
@@ -48,12 +49,28 @@ fun CustomerAvatar(
 ) {
     val context = LocalContext.current
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val photo by produceState<ImageBitmap?>(initialValue = null, photoFile, sizePx) {
-        value = photoFile?.let { file ->
-            (context.applicationContext as? DAlmedaApp)?.container?.photoStore?.loadThumbnail(file, sizePx)
+
+    val photo by produceState<ImageBitmap?>(
+        initialValue = null,
+        photoFile,
+        sizePx,
+    ) {
+        value = null
+
+        val file = photoFile
+        if (file != null) {
+            val loadedPhoto = (context.applicationContext as? DAlmedaApp)
+                ?.container
+                ?.photoStore
+                ?.loadThumbnail(file, sizePx)
+
+            value = loadedPhoto
         }
     }
-    val (bg, fg) = AvatarPalette[(colorKey.hashCode() and Int.MAX_VALUE) % AvatarPalette.size]
+
+    val (bg, fg) = AvatarPalette[
+        (colorKey.hashCode() and Int.MAX_VALUE) % AvatarPalette.size
+    ]
 
     Box(
         modifier = modifier
@@ -63,6 +80,7 @@ fun CustomerAvatar(
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = photo
+
         if (bitmap != null) {
             Image(
                 bitmap = bitmap,
