@@ -216,4 +216,14 @@
     <string name="reports_search_hint">Search name or note</string>
     <string name="reports_no_transactions">No transactions in this period.</string>
     <string name="reports_share_text">%1$s — summary for %2$s\nCredit given: %3$s (%4$d entries)\nPayments received: %5$s (%6$d entries)\nTotal outstanding now: %7$s</string>
+
+    <!-- Language & Aadhaar -->
+    <string name="settings_section_language">Language</string>
+    <string name="settings_language_help">Only the credit and payment words change to Kannada. Names, numbers and the rest stay in English.</string>
+    <string name="field_aadhaar">Aadhaar number</string>
+    <string name="field_aadhaar_help">Optional · 12 digits</string>
+    <string name="error_aadhaar_invalid">Aadhaar must be exactly 12 digits</string>
+    <string name="aadhaar_label">Aadhaar: %1$s</string>
+    <string name="aadhaar_show">Show</string>
+    <string name="aadhaar_hide">Hide</string>
 </resources>

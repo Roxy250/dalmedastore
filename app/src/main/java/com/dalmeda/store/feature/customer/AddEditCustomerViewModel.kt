@@ -8,6 +8,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.dalmeda.store.data.customer.Aadhaar
 import com.dalmeda.store.data.customer.Customer
 import com.dalmeda.store.data.customer.CustomerInput
 import com.dalmeda.store.data.customer.CustomerInputErrors
@@ -36,6 +37,8 @@ data class AddEditCustomerUiState(
     val phone: String = "",
     val address: String = "",
     val notes: String = "",
+    /** Digits only, up to 12; the screen shows them as XXXX XXXX XXXX. */
+    val aadhaar: String = "",
     val photo: PhotoState = PhotoState.None,
     val isProcessingPhoto: Boolean = false,
     val photoError: Boolean = false,
@@ -67,7 +70,7 @@ class AddEditCustomerViewModel(
     var state by mutableStateOf(AddEditCustomerUiState(isEdit = customerId != null, isLoading = true))
         private set
 
-    private var originalInput = CustomerInput("", "", "", "")
+    private var originalInput = CustomerInput("", "", "", "", "")
     private var originalPhotoName: String? = null
 
     init {
@@ -82,7 +85,7 @@ class AddEditCustomerViewModel(
                     state = state.copy(isLoading = false, notFound = true)
                     return@launch
                 }
-                originalInput = CustomerInput(existing.name, existing.phoneDisplay.orEmpty(), existing.address.orEmpty(), existing.notes.orEmpty())
+                originalInput = CustomerInput(existing.name, existing.phoneDisplay.orEmpty(), existing.address.orEmpty(), existing.notes.orEmpty(), existing.aadhaar.orEmpty())
                 originalPhotoName = existing.photoFileName
             }
             val savedPhoto: PhotoState = existing?.let { c ->
@@ -102,6 +105,7 @@ class AddEditCustomerViewModel(
                     phone = handle.get<String>(KEY_PHONE) ?: "",
                     address = handle.get<String>(KEY_ADDRESS) ?: "",
                     notes = handle.get<String>(KEY_NOTES) ?: "",
+                    aadhaar = handle.get<String>(KEY_AADHAAR) ?: "",
                     photo = photo,
                 )
             } else {
@@ -111,6 +115,7 @@ class AddEditCustomerViewModel(
                     phone = originalInput.phone,
                     address = originalInput.address,
                     notes = originalInput.notes,
+                    aadhaar = originalInput.aadhaar,
                     photo = savedPhoto,
                 )
             }
@@ -128,6 +133,10 @@ class AddEditCustomerViewModel(
         // Allow digits plus the separators people type: + - space ( )
         val filtered = value.filter { it.isDigit() || it in "+- ()" }.take(18)
         update(state.copy(phone = filtered, errors = state.errors.copy(phone = null)))
+    }
+
+    fun onAadhaarChange(value: String) {
+        update(state.copy(aadhaar = Aadhaar.digitsOnly(value), errors = state.errors.copy(aadhaar = null)))
     }
 
     fun onAddressChange(value: String) = update(state.copy(address = value.take(CustomerValidator.MAX_ADDRESS)))
@@ -254,7 +263,7 @@ class AddEditCustomerViewModel(
 
     // ---- Helpers -----------------------------------------------------------------------------
 
-    private fun currentInput() = CustomerInput(state.name, state.phone, state.address, state.notes)
+    private fun currentInput() = CustomerInput(state.name, state.phone, state.address, state.notes, state.aadhaar)
 
     private fun photoChanged(): Boolean = when (val p = state.photo) {
         is PhotoState.Staged -> true
@@ -269,6 +278,7 @@ class AddEditCustomerViewModel(
         handle[KEY_PHONE] = newState.phone
         handle[KEY_ADDRESS] = newState.address
         handle[KEY_NOTES] = newState.notes
+        handle[KEY_AADHAAR] = newState.aadhaar
         when (val p = newState.photo) {
             is PhotoState.Staged -> { handle[KEY_PHOTO_MODE] = MODE_STAGED; handle[KEY_STAGED_PATH] = p.file.path }
             is PhotoState.Saved -> { handle[KEY_PHOTO_MODE] = MODE_SAVED; handle.remove<String>(KEY_STAGED_PATH) }
@@ -277,7 +287,7 @@ class AddEditCustomerViewModel(
     }
 
     private fun clearSavedForm() {
-        listOf(KEY_FORM_SAVED, KEY_NAME, KEY_PHONE, KEY_ADDRESS, KEY_NOTES, KEY_PHOTO_MODE, KEY_STAGED_PATH)
+        listOf(KEY_FORM_SAVED, KEY_NAME, KEY_PHONE, KEY_ADDRESS, KEY_NOTES, KEY_AADHAAR, KEY_PHOTO_MODE, KEY_STAGED_PATH)
             .forEach { handle.remove<Any>(it) }
     }
 
@@ -287,6 +297,7 @@ class AddEditCustomerViewModel(
         const val KEY_PHONE = "phone"
         const val KEY_ADDRESS = "address"
         const val KEY_NOTES = "notes"
+        const val KEY_AADHAAR = "aadhaar"
         const val KEY_PHOTO_MODE = "photo_mode"
         const val KEY_STAGED_PATH = "staged_path"
         const val KEY_PENDING_CAPTURE = "pending_capture"

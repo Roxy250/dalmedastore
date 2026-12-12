@@ -9,7 +9,7 @@ import androidx.room.PrimaryKey
  * One row per customer. Customers are archived, never deleted, because
  * ledger entries (Phase 3) reference them.
  *
- * Aadhaar is deliberately not stored (see ARCHITECTURE.md, privacy).
+ * Aadhaar (added in schema v3) is optional, stored as 12 digits and never exported or shared.
  */
 @Entity(
     tableName = "customers",
@@ -30,4 +30,5 @@ data class CustomerEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,         // registration date (epoch millis)
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     val archived: Boolean,
+    val aadhaar: String? = null,                                  // 12 digits, optional, sensitive
 )

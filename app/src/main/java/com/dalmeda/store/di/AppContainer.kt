@@ -2,6 +2,7 @@ package com.dalmeda.store.di
 
 import android.content.Context
 import com.dalmeda.store.core.DeviceId
+import com.dalmeda.store.core.settings.AppSettings
 import com.dalmeda.store.core.time.SystemTimeProvider
 import com.dalmeda.store.core.time.TimeProvider
 import com.dalmeda.store.data.customer.CustomerRepository
@@ -24,6 +25,8 @@ class AppContainer(context: Context) {
     val appContext: Context = context.applicationContext
 
     val timeProvider: TimeProvider = SystemTimeProvider
+
+    val appSettings: AppSettings by lazy { AppSettings(appContext) }
 
     /** For work that must finish even if the screen that started it closes. */
     val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

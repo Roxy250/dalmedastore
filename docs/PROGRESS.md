@@ -49,6 +49,14 @@ part of a number, try a duplicate phone, edit, archive, show archived, restore, 
 (500 + 300 − 200 = 600); correct an entry and reverse one; add products in Price List and give credit
 by picking them; open Reports (calendar icon on Ledger) and share today's summary; make a statement PDF.
 
+## Update 0.6.0 — Kannada option and Aadhaar  ← CURRENT (awaiting on-device check)
+- [~] Settings → Language: English (default) / ಕನ್ನಡ, saved, changes UI immediately, ignores phone language
+- [~] Kannada: Give credit → ಬಾಕಿ, Receive payment → ಕಟ್ (buttons, entry screen, history, filters)
+- [~] Optional Aadhaar on customer form: 12 digits, auto `XXXX XXXX XXXX`, red when invalid, blocked from saving, editable
+- [~] Profile shows Aadhaar masked, tap to reveal; not in reminders or PDFs
+- [~] Database v3 migration keeps all customers; `MigrationTest` added
+- [x] Aadhaar rules unit-tested (49 JVM tests pass)
+
 ## Phase 6 — Backup, restore, export
 - [ ] Local backup file + restore (with validation), CSV/Excel export, share sheet
 

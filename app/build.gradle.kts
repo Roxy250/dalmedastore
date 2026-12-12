@@ -19,8 +19,8 @@ android {
         applicationId = "com.dalmeda.store"
         minSdk = 24          // Android 7.0+: covers older shop phones
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.5.0-phase5"
+        versionCode = 4
+        versionName = "0.6.0-kannada-aadhaar"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }

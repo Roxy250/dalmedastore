@@ -57,6 +57,7 @@ class CustomerRepository(
                 createdAt = now,
                 updatedAt = now,
                 archived = false,
+                aadhaar = valid.aadhaar,
             )
         )
     }
@@ -72,6 +73,7 @@ class CustomerRepository(
                 address = valid.address,
                 notes = valid.notes,
                 photoFile = photoFileName,
+                aadhaar = valid.aadhaar,
                 updatedAt = time.nowMillis(),
             )
         )
@@ -92,5 +94,6 @@ class CustomerRepository(
         createdAt = createdAt,
         updatedAt = updatedAt,
         archived = archived,
+        aadhaar = aadhaar,
     )
 }

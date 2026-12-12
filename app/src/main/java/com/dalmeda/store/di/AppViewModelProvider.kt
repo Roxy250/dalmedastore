@@ -12,6 +12,7 @@ import com.dalmeda.store.feature.entry.EntryViewModel
 import com.dalmeda.store.feature.ledger.CustomerListViewModel
 import com.dalmeda.store.feature.pricelist.PriceListViewModel
 import com.dalmeda.store.feature.reports.ReportsViewModel
+import com.dalmeda.store.feature.settings.SettingsViewModel
 
 /** One factory for every ViewModel: `viewModel(factory = AppViewModelProvider.Factory)`. */
 object AppViewModelProvider {
@@ -39,6 +40,7 @@ object AppViewModelProvider {
             val c = container()
             ReportsViewModel(c.ledgerRepository, c.timeProvider)
         }
+        initializer { SettingsViewModel(container().appSettings) }
     }
 }
 

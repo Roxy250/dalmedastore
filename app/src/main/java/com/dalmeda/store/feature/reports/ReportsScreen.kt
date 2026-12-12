@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dalmeda.store.R
+import com.dalmeda.store.ui.i18n.ledgerString
 import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.core.share.Share
 import com.dalmeda.store.core.time.TimeFormat
@@ -183,8 +184,8 @@ fun ReportsScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                         FilterChip(state.typeFilter == TypeFilter.ALL, { viewModel.setTypeFilter(TypeFilter.ALL) }, { Text(stringResource(R.string.filter_all)) })
-                        FilterChip(state.typeFilter == TypeFilter.CREDIT, { viewModel.setTypeFilter(TypeFilter.CREDIT) }, { Text(stringResource(R.string.entry_type_credit)) })
-                        FilterChip(state.typeFilter == TypeFilter.PAYMENT, { viewModel.setTypeFilter(TypeFilter.PAYMENT) }, { Text(stringResource(R.string.entry_type_payment)) })
+                        FilterChip(state.typeFilter == TypeFilter.CREDIT, { viewModel.setTypeFilter(TypeFilter.CREDIT) }, { Text(ledgerString(R.string.entry_type_credit)) })
+                        FilterChip(state.typeFilter == TypeFilter.PAYMENT, { viewModel.setTypeFilter(TypeFilter.PAYMENT) }, { Text(ledgerString(R.string.entry_type_payment)) })
                     }
                 }
             }

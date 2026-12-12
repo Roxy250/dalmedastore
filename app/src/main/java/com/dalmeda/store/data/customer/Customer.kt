@@ -15,6 +15,8 @@ data class Customer(
     val createdAt: Long,
     val updatedAt: Long,
     val archived: Boolean,
+    /** 12 digits, no spaces. Sensitive: never share or export. */
+    val aadhaar: String? = null,
 ) {
     val initials: String get() = CustomerName.initials(name)
     val phoneDisplay: String? get() = phone?.let(PhoneNumber::display)

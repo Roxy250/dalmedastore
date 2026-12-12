@@ -40,6 +40,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +61,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dalmeda.store.R
+import com.dalmeda.store.ui.i18n.ledgerString
+import com.dalmeda.store.data.customer.Aadhaar
 import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.core.share.Share
 import com.dalmeda.store.core.time.TimeFormat
@@ -313,6 +318,27 @@ private fun CustomerLedger(
                     }) { Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.action_call)) }
                 }
             }
+            customer.aadhaar?.let { aadhaar ->
+                var revealed by remember { mutableStateOf(false) }
+                Row(
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .clickable { revealed = !revealed },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.aadhaar_label, if (revealed) Aadhaar.format(aadhaar) else Aadhaar.masked(aadhaar)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(if (revealed) R.string.aadhaar_hide else R.string.aadhaar_show),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
             if (customer.address != null || customer.notes != null) {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     customer.address?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -360,12 +386,12 @@ private fun CustomerLedger(
                             onClick = onGiveCredit,
                             modifier = Modifier.weight(1f).height(52.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = ledger.credit, contentColor = Color.White),
-                        ) { Text(stringResource(R.string.entry_give_credit)) }
+                        ) { Text(ledgerString(R.string.entry_give_credit)) }
                         Button(
                             onClick = onReceivePayment,
                             modifier = Modifier.weight(1f).height(52.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = ledger.payment, contentColor = Color.White),
-                        ) { Text(stringResource(R.string.entry_receive_payment)) }
+                        ) { Text(ledgerString(R.string.entry_receive_payment)) }
                     }
                     if (statement.lines.isNotEmpty()) {
                         Row(
@@ -441,7 +467,7 @@ private fun EntryDetailDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(stringResource(if (e.type == EntryType.CREDIT) R.string.label_credit else R.string.label_payment))
+            Text(ledgerString(if (e.type == EntryType.CREDIT) R.string.label_credit else R.string.label_payment))
         },
         text = {
             Column(

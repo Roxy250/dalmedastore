@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dalmeda.store.R
+import com.dalmeda.store.ui.i18n.ledgerString
 import com.dalmeda.store.core.time.TimeFormat
 import com.dalmeda.store.data.customer.CustomerSummary
 import com.dalmeda.store.data.ledger.EntryRules
@@ -93,7 +94,7 @@ fun EntryScreen(
         if (state.saved) onDone()
     }
 
-    val title = stringResource(
+    val title = ledgerString(
         when {
             state.isCorrection -> R.string.entry_correct_title
             state.type == EntryType.PAYMENT -> R.string.entry_receive_payment
@@ -297,14 +298,14 @@ private fun EntryForm(
         // Credit / Payment toggle
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TypeButton(
-                text = stringResource(R.string.entry_type_credit),
+                text = ledgerString(R.string.entry_type_credit),
                 selected = isCredit,
                 color = ledger.credit,
                 onClick = { viewModel.setType(EntryType.CREDIT) },
                 modifier = Modifier.weight(1f),
             )
             TypeButton(
-                text = stringResource(R.string.entry_type_payment),
+                text = ledgerString(R.string.entry_type_payment),
                 selected = !isCredit,
                 color = ledger.payment,
                 onClick = { viewModel.setType(EntryType.PAYMENT) },
@@ -413,8 +414,8 @@ private fun EntryForm(
                 Text(
                     when {
                         amount == null -> stringResource(R.string.action_save)
-                        isCredit -> stringResource(R.string.entry_save_credit, amount.format())
-                        else -> stringResource(R.string.entry_save_payment, amount.format())
+                        isCredit -> ledgerString(R.string.entry_save_credit, amount.format())
+                        else -> ledgerString(R.string.entry_save_payment, amount.format())
                     },
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,

@@ -103,7 +103,19 @@ Quantities are stored as thousandths (1000 = 1) so 0.5 kg or 250 g work without 
 Reports query entries by time range and sum in Kotlin (`ReportMath`, unit tested). No summary tables to
 keep in sync. Statements use the built-in `PdfDocument` (no library), written to cache and shared.
 
-## Data model (schema v2: customers, ledger entries, items, categories, products)
+### ADR-017 — Optional Aadhaar (schema v3)
+Added at the shop's request. Optional, exactly 12 digits, stored without spaces, shown as `XXXX XXXX XXXX` while
+typing. The profile shows it masked (`XXXX XXXX 1234`); tap to reveal. It is excluded from reminder messages,
+PDF statements and (Phase 6) exports. Migration 2→3 is `ALTER TABLE ... ADD COLUMN`, existing customers keep NULL.
+Note: the database is in Android Auto Backup (ADR-009), so Aadhaar is included there; revisit with encryption in Phase 8.
+
+### ADR-018 — Language: English default, Kannada only for credit/payment wording
+Choice is stored in SharedPreferences (`AppSettings`) and never follows the phone language. Kannada terms live in code
+(`KannadaTerms`, not `values-kn`) so the system locale can't switch the UI. Only the credit/payment words change
+(ಬಾಕಿ / ಕಟ್). Customer data, numbers and ₹ formatting stay as stored; the database is never translated.
+Product names are shown exactly as entered (type them in Kannada if wanted).
+
+## Data model (schema v3: customers, ledger entries, items, categories, products)
 
 All primary keys are **UUID strings** generated on the device, so records
 created offline on two phones never collide when synced (Phase 7).
@@ -114,7 +126,7 @@ customers                            -- Room v1 (Phase 2)
   phone TEXT NULL (10-digit Indian mobile; duplicates warned, not blocked)
   address TEXT NULL        notes TEXT NULL      photo_file TEXT NULL (file name only)
   created_at INTEGER       updated_at INTEGER   archived INTEGER (0/1)
-  -- Aadhaar deliberately not stored (privacy; not required for credit tracking)
+  aadhaar TEXT NULL (v3; optional, 12 digits, no spaces; sensitive, never shared/exported)
 
 ledger_entries                       -- append-only; never UPDATEd or DELETEd
   id TEXT PK (UUID)

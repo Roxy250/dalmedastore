@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dalmeda.store.R
+import com.dalmeda.store.ui.i18n.ledgerString
 import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.data.ledger.EntryType
 import com.dalmeda.store.ui.theme.AmountTextStyle
@@ -65,7 +66,7 @@ fun LedgerRow(
             Surface(shape = CircleShape, color = if (isCredit) ledger.creditContainer else ledger.paymentContainer) {
                 Icon(
                     imageVector = if (isCredit) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                    contentDescription = stringResource(if (isCredit) R.string.label_credit else R.string.label_payment),
+                    contentDescription = ledgerString(if (isCredit) R.string.label_credit else R.string.label_payment),
                     tint = if (isCredit) ledger.credit else ledger.payment,
                     modifier = Modifier.padding(6.dp),
                 )
@@ -124,6 +125,6 @@ fun entryDescription(type: EntryType, note: String?, itemNames: List<String>, it
         itemNames.isNotEmpty() -> itemNames.joinToString(", ") + (note?.let { " · $it" } ?: "")
         itemCount > 0 -> stringResource(R.string.entry_items_count, itemCount) + (note?.let { " · $it" } ?: "")
         !note.isNullOrBlank() -> note
-        type == EntryType.PAYMENT -> stringResource(R.string.label_payment)
-        else -> stringResource(R.string.label_credit)
+        type == EntryType.PAYMENT -> ledgerString(R.string.label_payment)
+        else -> ledgerString(R.string.label_credit)
     }

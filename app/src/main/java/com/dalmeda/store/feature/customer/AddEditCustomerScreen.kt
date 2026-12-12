@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,7 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -49,6 +55,7 @@ import com.dalmeda.store.R
 import com.dalmeda.store.data.customer.Customer
 import com.dalmeda.store.data.customer.CustomerName
 import com.dalmeda.store.data.customer.NameError
+import com.dalmeda.store.data.customer.Aadhaar
 import com.dalmeda.store.data.customer.PhoneError
 import com.dalmeda.store.di.AppViewModelProvider
 import com.dalmeda.store.ui.components.AppTopBar
@@ -223,6 +230,26 @@ private fun CustomerForm(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
+        var aadhaarFocused by remember { mutableStateOf(false) }
+        val aadhaarIncomplete = state.aadhaar.isNotEmpty() && state.aadhaar.length != Aadhaar.LENGTH && !aadhaarFocused
+        OutlinedTextField(
+            value = state.aadhaar,
+            onValueChange = viewModel::onAadhaarChange,
+            label = { Text(stringResource(R.string.field_aadhaar)) },
+            isError = state.errors.aadhaar != null || aadhaarIncomplete,
+            supportingText = {
+                Text(
+                    if (state.errors.aadhaar != null || aadhaarIncomplete) stringResource(R.string.error_aadhaar_invalid)
+                    else stringResource(R.string.field_aadhaar_help)
+                )
+            },
+            visualTransformation = AadhaarVisualTransformation,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { aadhaarFocused = it.isFocused },
+        )
         OutlinedTextField(
             value = state.address,
             onValueChange = viewModel::onAddressChange,
@@ -361,4 +388,18 @@ private fun DuplicateDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+}
+
+/** Shows digits as "1234 5678 9012" while the stored value stays 12 plain digits. */
+private val AadhaarVisualTransformation = VisualTransformation { text ->
+    val digits = text.text
+    val formatted = Aadhaar.format(digits)
+    val mapping = object : OffsetMapping {
+        override fun originalToTransformed(offset: Int): Int =
+            (if (offset > 0) offset + (offset - 1) / 4 else 0).coerceIn(0, formatted.length)
+
+        override fun transformedToOriginal(offset: Int): Int =
+            (offset - offset / 5).coerceIn(0, digits.length)
+    }
+    TransformedText(AnnotatedString(formatted), mapping)
 }

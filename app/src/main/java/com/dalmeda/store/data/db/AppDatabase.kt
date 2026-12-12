@@ -15,6 +15,7 @@ import androidx.room.RoomDatabase
  * Version history:
  *   1 — customers (Phase 2)
  *   2 — ledger_entries, ledger_entry_items, categories, products (Phases 3-4)
+ *   3 — customers.aadhaar (optional)
  */
 @Database(
     entities = [
@@ -24,7 +25,7 @@ import androidx.room.RoomDatabase
         CategoryEntity::class,
         ProductEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
