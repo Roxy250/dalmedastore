@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,21 +53,19 @@ fun CustomerAvatar(
     val context = LocalContext.current
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
 
-    val photo by produceState<ImageBitmap?>(
-        initialValue = null,
-        photoFile,
-        sizePx,
-    ) {
-        value = null
+    var photo by remember(photoFile, sizePx) {
+        mutableStateOf<ImageBitmap?>(null)
+    }
+
+    LaunchedEffect(photoFile, sizePx) {
+        photo = null
 
         val file = photoFile
         if (file != null) {
-            val loadedPhoto = (context.applicationContext as? DAlmedaApp)
+            photo = (context.applicationContext as? DAlmedaApp)
                 ?.container
                 ?.photoStore
                 ?.loadThumbnail(file, sizePx)
-
-            value = loadedPhoto
         }
     }
 
