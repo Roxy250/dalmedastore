@@ -1,8 +1,10 @@
 package com.dalmeda.store.data.customer
 
+import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.core.time.TimeProvider
 import com.dalmeda.store.data.db.CustomerDao
 import com.dalmeda.store.data.db.CustomerEntity
+import com.dalmeda.store.data.db.CustomerWithBalance
 import com.dalmeda.store.data.photo.PhotoStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -19,11 +21,15 @@ class CustomerRepository(
 
     fun newId(): String = UUID.randomUUID().toString()
 
-    fun observeCustomers(query: String, includeArchived: Boolean): Flow<List<Customer>> {
+    /** Customers with their balances, filtered by name / mobile search. */
+    fun observeCustomers(query: String, includeArchived: Boolean, onlyOwing: Boolean = false): Flow<List<CustomerSummary>> {
         val nameQuery = CustomerSearch.escapeLike(CustomerName.normalize(query))
         val digits = CustomerSearch.phoneDigits(query)
-        return dao.observeSearch(nameQuery, digits, includeArchived).map { rows -> rows.map { it.toDomain() } }
+        return dao.observeSearch(nameQuery, digits, includeArchived, onlyOwing).map { rows -> rows.map(::toSummary) }
     }
+
+    fun toSummary(row: CustomerWithBalance): CustomerSummary =
+        CustomerSummary(row.customer.toDomain(), Money(row.balancePaise), row.lastEntryAt)
 
     fun observeActiveCount(): Flow<Int> = dao.observeActiveCount()
     fun observeArchivedCount(): Flow<Int> = dao.observeArchivedCount()

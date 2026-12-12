@@ -9,8 +9,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navigation
 import com.dalmeda.store.feature.customer.AddEditCustomerScreen
 import com.dalmeda.store.feature.customer.CustomerDetailScreen
+import com.dalmeda.store.feature.entry.EntryScreen
 import com.dalmeda.store.feature.ledger.LedgerHomeScreen
 import com.dalmeda.store.feature.pricelist.PriceListScreen
+import com.dalmeda.store.feature.reports.ReportsScreen
 import com.dalmeda.store.feature.settings.SettingsScreen
 
 @Composable
@@ -26,14 +28,37 @@ fun AppNavHost(
         navigation<LedgerGraph>(startDestination = LedgerHomeRoute) {
             composable<LedgerHomeRoute> {
                 LedgerHomeScreen(
+                    onNewEntry = { navController.navigate(EntryRoute()) },
                     onAddCustomer = { navController.navigate(AddEditCustomerRoute()) },
                     onOpenCustomer = { id -> navController.navigate(CustomerDetailRoute(id)) },
+                    onOpenReports = { navController.navigate(ReportsRoute) },
                 )
             }
             composable<CustomerDetailRoute> {
                 CustomerDetailScreen(
                     onBack = { navController.popBackStack() },
                     onEdit = { id -> navController.navigate(AddEditCustomerRoute(id)) },
+                    onNewEntry = { id, type -> navController.navigate(EntryRoute(customerId = id, type = type.name)) },
+                    onCorrectEntry = { id, entryId, type ->
+                        navController.navigate(EntryRoute(customerId = id, type = type.name, correctsEntryId = entryId))
+                    },
+                )
+            }
+            composable<EntryRoute> {
+                EntryScreen(
+                    onDone = { navController.popBackStack() },
+                    onAddCustomer = {
+                        // Leave the empty entry form; the new customer's page has Give credit / Receive payment.
+                        navController.navigate(AddEditCustomerRoute()) {
+                            popUpTo<EntryRoute> { inclusive = true }
+                        }
+                    },
+                )
+            }
+            composable<ReportsRoute> {
+                ReportsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenCustomer = { id -> navController.navigate(CustomerDetailRoute(id)) },
                 )
             }
             composable<AddEditCustomerRoute> {

@@ -14,14 +14,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,44 +41,62 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dalmeda.store.R
-import com.dalmeda.store.data.customer.Customer
+import com.dalmeda.store.data.customer.CustomerSummary
 import com.dalmeda.store.di.AppViewModelProvider
+import com.dalmeda.store.ui.components.AmountKind
+import com.dalmeda.store.ui.components.AmountText
 import com.dalmeda.store.ui.components.AppTopBar
+import com.dalmeda.store.ui.components.BalanceLabel
 import com.dalmeda.store.ui.components.CustomerAvatar
 import com.dalmeda.store.ui.components.EmptyState
 import com.dalmeda.store.ui.components.ListAvatarSize
 import com.dalmeda.store.ui.components.SearchField
+import com.dalmeda.store.ui.theme.AmountTextStyle
+import com.dalmeda.store.ui.theme.AppTheme
 
-/**
- * Home tab: the customer list with search. Phase 3 adds each customer's
- * balance to the rows and today's totals above the list.
- */
+/** Home tab: today's totals, total outstanding, and the customer list with balances. */
 @Composable
 fun LedgerHomeScreen(
+    onNewEntry: () -> Unit,
     onAddCustomer: () -> Unit,
     onOpenCustomer: (String) -> Unit,
+    onOpenReports: () -> Unit,
     viewModel: CustomerListViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
+    val hasCustomers = state.activeCount > 0 || state.archivedCount > 0
 
     Scaffold(
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.app_name),
                 actions = {
-                    if (state.archivedCount > 0) {
-                        Box {
-                            IconButton(onClick = { menuOpen = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.cd_more_options))
-                            }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    IconButton(onClick = onOpenReports) {
+                        Icon(Icons.Filled.DateRange, contentDescription = stringResource(R.string.reports_title))
+                    }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.cd_more_options))
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.customer_add)) },
+                                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    onAddCustomer()
+                                },
+                            )
+                            if (state.archivedCount > 0) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.customer_show_archived)) },
                                     trailingIcon = { Checkbox(checked = state.showArchived, onCheckedChange = null) },
@@ -90,11 +112,11 @@ fun LedgerHomeScreen(
             )
         },
         floatingActionButton = {
-            if (!state.isLoading) {
+            if (!state.isLoading && hasCustomers) {
                 ExtendedFloatingActionButton(
-                    onClick = onAddCustomer,
+                    onClick = onNewEntry,
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.customer_add)) },
+                    text = { Text(stringResource(R.string.entry_new)) },
                 )
             }
         },
@@ -104,66 +126,137 @@ fun LedgerHomeScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            val hasAnyVisible = state.activeCount > 0 || (state.showArchived && state.archivedCount > 0)
-            if (hasAnyVisible || query.isNotEmpty()) {
-                SearchField(
-                    query = query,
-                    onQueryChange = viewModel::onQueryChange,
-                    placeholder = stringResource(R.string.search_customers_hint),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
             when {
-                state.isLoading -> Unit // Room answers in milliseconds; avoid a spinner flash.
-
-                !hasAnyVisible && query.isEmpty() -> EmptyState(
+                state.isLoading -> Unit
+                !hasCustomers -> EmptyState(
                     icon = Icons.Filled.Person,
                     title = stringResource(R.string.ledger_empty_title),
                     body = stringResource(R.string.ledger_empty_body),
                     modifier = Modifier.weight(1f),
-                    action = {
-                        Button(onClick = onAddCustomer) { Text(stringResource(R.string.customer_add)) }
-                    },
+                    action = { Button(onClick = onAddCustomer) { Text(stringResource(R.string.customer_add)) } },
                 )
-
-                state.customers.isEmpty() -> EmptyState(
-                    icon = Icons.Filled.Search,
-                    title = stringResource(R.string.customer_no_results_title),
-                    body = stringResource(R.string.customer_no_results_body, query.trim()),
-                )
-
-                else -> CustomerList(state.customers, query.isEmpty(), onOpenCustomer)
+                else -> {
+                    SearchField(
+                        query = query,
+                        onQueryChange = viewModel::onQueryChange,
+                        placeholder = stringResource(R.string.search_customers_hint),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 96.dp), // keep the last row clear of the FAB
+                    ) {
+                        if (query.isEmpty()) {
+                            item(key = "dashboard") { DashboardCard(state.dashboard, onOpenReports) }
+                        }
+                        item(key = "filters") {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FilterChip(
+                                    selected = !state.onlyOwing,
+                                    onClick = { viewModel.setOnlyOwing(false) },
+                                    label = { Text(stringResource(R.string.filter_all)) },
+                                )
+                                FilterChip(
+                                    selected = state.onlyOwing,
+                                    onClick = { viewModel.setOnlyOwing(true) },
+                                    label = { Text(stringResource(R.string.filter_owing)) },
+                                )
+                                Text(
+                                    text = if (state.customers.size == 1) stringResource(R.string.customer_count_one)
+                                    else stringResource(R.string.customer_count_many, state.customers.size),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 4.dp),
+                                )
+                            }
+                        }
+                        if (state.customers.isEmpty()) {
+                            item(key = "none") {
+                                EmptyState(
+                                    icon = Icons.Filled.Search,
+                                    title = stringResource(R.string.customer_no_results_title),
+                                    body = if (query.isNotBlank()) stringResource(R.string.customer_no_results_body, query.trim())
+                                    else stringResource(R.string.filter_owing_none),
+                                )
+                            }
+                        }
+                        items(state.customers, key = { it.customer.id }) { summary ->
+                            CustomerRow(summary, onClick = { onOpenCustomer(summary.customer.id) })
+                            HorizontalDivider(modifier = Modifier.padding(start = 76.dp))
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CustomerList(customers: List<Customer>, showCount: Boolean, onOpenCustomer: (String) -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 96.dp), // keep the last row clear of the FAB
+private fun DashboardCard(dashboard: DashboardSummary, onClick: () -> Unit) {
+    val ledger = AppTheme.ledger
+    val out = dashboard.outstanding
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        if (showCount) {
-            item(key = "count") {
-                Text(
-                    text = if (customers.size == 1) stringResource(R.string.customer_count_one)
-                    else stringResource(R.string.customer_count_many, customers.size),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(R.string.dash_total_outstanding),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                out.totalOutstanding.format(),
+                style = AmountTextStyle.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold),
+                color = if (out.totalOutstanding.isPositive) ledger.credit else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                (if (out.customersOwing == 1) stringResource(R.string.dash_customers_owe_one)
+                else stringResource(R.string.dash_customers_owe_many, out.customersOwing)) +
+                    (if (out.customersInAdvance > 0) " · " + stringResource(R.string.dash_advance, out.totalAdvance.format()) else ""),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Row(Modifier.fillMaxWidth()) {
+                TodayFigure(
+                    label = stringResource(R.string.dash_credit_today),
+                    count = dashboard.today.creditCount,
+                    modifier = Modifier.weight(1f),
+                ) { AmountText(dashboard.today.creditTotal, AmountKind.CREDIT) }
+                TodayFigure(
+                    label = stringResource(R.string.dash_received_today),
+                    count = dashboard.today.paymentCount,
+                    modifier = Modifier.weight(1f),
+                ) { AmountText(dashboard.today.paymentTotal, AmountKind.PAYMENT) }
             }
-        }
-        items(customers, key = { it.id }) { customer ->
-            CustomerRow(customer, onClick = { onOpenCustomer(customer.id) })
-            HorizontalDivider(modifier = Modifier.padding(start = 76.dp))
         }
     }
 }
 
 @Composable
-private fun CustomerRow(customer: Customer, onClick: () -> Unit) {
+private fun TodayFigure(label: String, count: Int, modifier: Modifier, amount: @Composable () -> Unit) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        amount()
+        Text(
+            if (count == 1) stringResource(R.string.entries_one) else stringResource(R.string.entries_many, count),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun CustomerRow(summary: CustomerSummary, onClick: () -> Unit) {
+    val customer = summary.customer
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -172,35 +265,25 @@ private fun CustomerRow(customer: Customer, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CustomerAvatar(
-            initials = customer.initials,
-            photoFile = customer.photoFile,
-            size = ListAvatarSize,
-            colorKey = customer.id,
-        )
+        CustomerAvatar(initials = customer.initials, photoFile = customer.photoFile, size = ListAvatarSize, colorKey = customer.id)
         Column(Modifier.weight(1f)) {
-            Text(
-                customer.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(customer.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 customer.phoneDisplay ?: stringResource(R.string.customer_no_phone),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (customer.archived) {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Text(
-                    stringResource(R.string.customer_archived_tag),
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                )
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (!summary.balance.isZero || summary.lastEntryAt != null) BalanceLabel(summary.balance)
+            if (customer.archived) {
+                Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Text(
+                        stringResource(R.string.customer_archived_tag),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
             }
         }
     }

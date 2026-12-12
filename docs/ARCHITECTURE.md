@@ -90,7 +90,20 @@ On low-memory phones Android may kill the app while the camera is open. The
 add/edit form mirrors its fields and staged photo into `SavedStateHandle`, so
 the user returns to exactly what they typed.
 
-## Data model (customers implemented in Phase 2)
+### ADR-014 — Append-only ledger; corrections are reversal + replacement
+Entries are never edited or deleted. Reverse writes a REVERSAL row (unique per original). Correct writes
+a reversal and a new entry (`replaces_entry_id`) in one transaction. Balance = `SUM(delta_paise)`.
+The entry id is created when the form opens, so a double-tapped Save is idempotent (also prepares sync).
+
+### ADR-015 — Product snapshots and milli-quantities
+Credit entry items copy product name, unit and price, so changing the price list never changes old bills.
+Quantities are stored as thousandths (1000 = 1) so 0.5 kg or 250 g work without floating point.
+
+### ADR-016 — Reports computed live, PDF via Android PdfDocument
+Reports query entries by time range and sum in Kotlin (`ReportMath`, unit tested). No summary tables to
+keep in sync. Statements use the built-in `PdfDocument` (no library), written to cache and shared.
+
+## Data model (schema v2: customers, ledger entries, items, categories, products)
 
 All primary keys are **UUID strings** generated on the device, so records
 created offline on two phones never collide when synced (Phase 7).

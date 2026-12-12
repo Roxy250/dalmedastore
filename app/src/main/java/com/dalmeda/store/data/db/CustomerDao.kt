@@ -11,23 +11,33 @@ import kotlinx.coroutines.flow.Flow
 interface CustomerDao {
 
     /**
-     * Customer list with search. [nameQuery] must already be normalised and
-     * LIKE-escaped; [phoneDigits] is "" to skip phone matching.
+     * Customer list with search and each customer's balance (sum of ledger deltas).
+     * [nameQuery] must already be normalised and LIKE-escaped; [phoneDigits] is "" to
+     * skip phone matching. [onlyOwing] keeps customers with balance > 0.
      * Active customers first, then by name.
      */
     @Query(
         """
-        SELECT * FROM customers
-        WHERE (:includeArchived OR archived = 0)
+        SELECT c.*, COALESCE(SUM(e.delta_paise), 0) AS balance, MAX(e.occurred_at) AS last_entry_at
+        FROM customers c
+        LEFT JOIN ledger_entries e ON e.customer_id = c.id
+        WHERE (:includeArchived OR c.archived = 0)
           AND (
                 :nameQuery = ''
-                OR name_normalized LIKE '%' || :nameQuery || '%' ESCAPE '\'
-                OR (:phoneDigits != '' AND phone LIKE '%' || :phoneDigits || '%')
+                OR c.name_normalized LIKE '%' || :nameQuery || '%' ESCAPE '\'
+                OR (:phoneDigits != '' AND c.phone LIKE '%' || :phoneDigits || '%')
               )
-        ORDER BY archived ASC, name_normalized ASC
+        GROUP BY c.id
+        HAVING (:onlyOwing = 0 OR balance > 0)
+        ORDER BY c.archived ASC, c.name_normalized ASC
         """
     )
-    fun observeSearch(nameQuery: String, phoneDigits: String, includeArchived: Boolean): Flow<List<CustomerEntity>>
+    fun observeSearch(
+        nameQuery: String,
+        phoneDigits: String,
+        includeArchived: Boolean,
+        onlyOwing: Boolean,
+    ): Flow<List<CustomerWithBalance>>
 
     @Query("SELECT COUNT(*) FROM customers WHERE archived = 0")
     fun observeActiveCount(): Flow<Int>

@@ -14,22 +14,31 @@ import androidx.room.RoomDatabase
  *
  * Version history:
  *   1 — customers (Phase 2)
+ *   2 — ledger_entries, ledger_entry_items, categories, products (Phases 3-4)
  */
 @Database(
-    entities = [CustomerEntity::class],
-    version = 1,
+    entities = [
+        CustomerEntity::class,
+        LedgerEntryEntity::class,
+        LedgerEntryItemEntity::class,
+        CategoryEntity::class,
+        ProductEntity::class,
+    ],
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun customerDao(): CustomerDao
+    abstract fun ledgerDao(): LedgerDao
+    abstract fun productDao(): ProductDao
 
     companion object {
         const val NAME = "dalmeda_store.db"
 
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
-                // Migrations are added here as the schema grows, e.g. .addMigrations(MIGRATION_1_2)
+                .addMigrations(*Migrations.ALL)
                 .build()
     }
 }

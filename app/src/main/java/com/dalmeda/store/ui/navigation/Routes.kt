@@ -19,9 +19,8 @@ import kotlinx.serialization.Serializable
  *
  * Each bottom tab owns a nested graph so its back stack is kept when the
  * user switches tabs. Detail screens are added inside the matching graph:
- *   Phase 2: CustomerDetailRoute(customerId), AddEditCustomerRoute(customerId?)
- *   Phase 3: NewEntryRoute(customerId?, type)
- *   Phase 4: ProductEditRoute(productId?)
+ *   Ledger tab: CustomerDetailRoute, AddEditCustomerRoute, EntryRoute, ReportsRoute
+ *   Price list: products are edited in dialogs, no extra routes
  */
 
 // Graphs (one per tab)
@@ -38,6 +37,19 @@ import kotlinx.serialization.Serializable
 @Serializable data class CustomerDetailRoute(val customerId: String)
 /** [customerId] null = register a new customer. */
 @Serializable data class AddEditCustomerRoute(val customerId: String? = null)
+
+/**
+ * Give credit / receive payment.
+ * [customerId] null = pick the customer on the form. [type] is "CREDIT" or "PAYMENT".
+ * [correctsEntryId] set = correct that entry (reverse + replace, reason required).
+ */
+@Serializable data class EntryRoute(
+    val customerId: String? = null,
+    val type: String = "CREDIT",
+    val correctsEntryId: String? = null,
+)
+
+@Serializable object ReportsRoute
 
 enum class TopLevelDestination(
     val graph: Any,

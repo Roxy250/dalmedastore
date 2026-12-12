@@ -8,19 +8,36 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dalmeda.store.DAlmedaApp
 import com.dalmeda.store.feature.customer.AddEditCustomerViewModel
 import com.dalmeda.store.feature.customer.CustomerDetailViewModel
+import com.dalmeda.store.feature.entry.EntryViewModel
 import com.dalmeda.store.feature.ledger.CustomerListViewModel
+import com.dalmeda.store.feature.pricelist.PriceListViewModel
+import com.dalmeda.store.feature.reports.ReportsViewModel
 
 /** One factory for every ViewModel: `viewModel(factory = AppViewModelProvider.Factory)`. */
 object AppViewModelProvider {
     val Factory: ViewModelProvider.Factory = viewModelFactory {
         initializer {
-            CustomerListViewModel(container().customerRepository)
+            val c = container()
+            CustomerListViewModel(c.customerRepository, c.ledgerRepository, c.timeProvider)
         }
         initializer {
-            AddEditCustomerViewModel(createSavedStateHandle(), container().customerRepository, container().photoStore)
+            val c = container()
+            AddEditCustomerViewModel(createSavedStateHandle(), c.customerRepository, c.photoStore)
         }
         initializer {
-            CustomerDetailViewModel(createSavedStateHandle(), container().customerRepository)
+            val c = container()
+            CustomerDetailViewModel(createSavedStateHandle(), c.customerRepository, c.ledgerRepository, c.statementPdfWriter, c.timeProvider)
+        }
+        initializer {
+            val c = container()
+            EntryViewModel(createSavedStateHandle(), c.customerRepository, c.ledgerRepository, c.productRepository, c.timeProvider)
+        }
+        initializer {
+            PriceListViewModel(container().productRepository)
+        }
+        initializer {
+            val c = container()
+            ReportsViewModel(c.ledgerRepository, c.timeProvider)
         }
     }
 }

@@ -1,0 +1,342 @@
+package com.dalmeda.store.feature.entry
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import com.dalmeda.store.core.money.Money
+import com.dalmeda.store.core.time.TimeProvider
+import com.dalmeda.store.data.customer.Customer
+import com.dalmeda.store.data.customer.CustomerRepository
+import com.dalmeda.store.data.customer.CustomerSummary
+import com.dalmeda.store.data.ledger.EntryItem
+import com.dalmeda.store.data.ledger.EntryRules
+import com.dalmeda.store.data.ledger.EntryType
+import com.dalmeda.store.data.ledger.LedgerEntry
+import com.dalmeda.store.data.ledger.LedgerRepository
+import com.dalmeda.store.data.ledger.NewEntry
+import com.dalmeda.store.data.ledger.Quantity
+import com.dalmeda.store.data.product.Category
+import com.dalmeda.store.data.product.Product
+import com.dalmeda.store.data.product.ProductRepository
+import com.dalmeda.store.ui.navigation.EntryRoute
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.UUID
+
+/** A product line being added to a credit entry. */
+data class DraftItem(
+    val key: String,
+    val productId: String?,
+    val name: String,
+    val unit: String?,
+    val unitPrice: Money,
+    val quantityText: String,
+) {
+    val quantityMilli: Long? get() = Quantity.parse(quantityText)
+    val lineTotal: Money? get() = quantityMilli?.let { Quantity.lineTotal(unitPrice, it) }
+}
+
+enum class EntryProblem { CUSTOMER_NOT_FOUND, ENTRY_NOT_FOUND, ALREADY_REVERSED }
+
+data class EntryUiState(
+    val isLoading: Boolean,
+    val isCorrection: Boolean,
+    val type: EntryType,
+    val occurredAt: Long,
+    val customer: Customer? = null,
+    /** Balance before this entry (for a correction: without the entry being corrected). */
+    val balanceBefore: Money = Money.ZERO,
+    val amountText: String = "",
+    val items: List<DraftItem> = emptyList(),
+    val note: String = "",
+    val reason: String = "",
+    val customerError: Boolean = false,
+    val amountError: EntryRules.AmountError? = null,
+    val itemsError: Boolean = false,
+    val reasonError: Boolean = false,
+    val dateError: Boolean = false,
+    val warnings: List<EntryRules.Warning> = emptyList(),
+    val isSaving: Boolean = false,
+    val saved: Boolean = false,
+    val saveError: Boolean = false,
+    val problem: EntryProblem? = null,
+) {
+    /** Products are only used on credit entries. */
+    val usesItems: Boolean get() = type == EntryType.CREDIT && items.isNotEmpty()
+
+    val itemsTotal: Money get() = Money.sum(items.mapNotNull { it.lineTotal })
+
+    /** The amount that will be saved, if it can be worked out. */
+    val effectiveAmount: Money?
+        get() = if (usesItems) itemsTotal.takeIf { it.isPositive } else EntryRules.parseAmount(amountText).first
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class EntryViewModel(
+    private val handle: SavedStateHandle,
+    private val customers: CustomerRepository,
+    private val ledger: LedgerRepository,
+    products: ProductRepository,
+    private val time: TimeProvider,
+) : ViewModel() {
+
+    private val route = handle.toRoute<EntryRoute>()
+    private val correctsEntryId: String? = route.correctsEntryId
+
+    /** Same id for the life of this form (survives rotation), so Save can't create duplicates. */
+    private val entryId: String = handle.get<String>(KEY_ENTRY_ID) ?: ledger.newId().also { handle[KEY_ENTRY_ID] = it }
+
+    var state by mutableStateOf(
+        EntryUiState(
+            isLoading = route.customerId != null || correctsEntryId != null,
+            isCorrection = correctsEntryId != null,
+            type = if (route.type == EntryType.PAYMENT.name) EntryType.PAYMENT else EntryType.CREDIT,
+            occurredAt = time.nowMillis(),
+        )
+    )
+        private set
+
+    private var original: LedgerEntry? = null
+
+    // ---- Customer picker ----
+    private val _customerQuery = MutableStateFlow("")
+    val customerQuery: StateFlow<String> = _customerQuery.asStateFlow()
+    val customerResults: StateFlow<List<CustomerSummary>> = _customerQuery
+        .flatMapLatest { customers.observeCustomers(it, includeArchived = false) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    // ---- Product picker ----
+    private val _productQuery = MutableStateFlow("")
+    val productQuery: StateFlow<String> = _productQuery.asStateFlow()
+    private val _productCategory = MutableStateFlow<String?>(null)
+    val productCategory: StateFlow<String?> = _productCategory.asStateFlow()
+    val categories: StateFlow<List<Category>> = products.observeCategories()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val productResults: StateFlow<List<Product>> = combine(_productQuery, _productCategory) { q, c -> q to c }
+        .flatMapLatest { (q, c) -> products.observeProducts(q, c) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        viewModelScope.launch { load() }
+    }
+
+    private suspend fun load() {
+        if (correctsEntryId != null) {
+            val entry = ledger.getEntry(correctsEntryId)
+            if (entry == null || entry.type == EntryType.REVERSAL) {
+                state = state.copy(isLoading = false, problem = EntryProblem.ENTRY_NOT_FOUND); return
+            }
+            if (ledger.isReversed(entry.id)) {
+                state = state.copy(isLoading = false, problem = EntryProblem.ALREADY_REVERSED); return
+            }
+            val customer = customers.getCustomer(entry.customerId)
+            if (customer == null) {
+                state = state.copy(isLoading = false, problem = EntryProblem.CUSTOMER_NOT_FOUND); return
+            }
+            original = entry
+            state = state.copy(
+                isLoading = false,
+                customer = customer,
+                balanceBefore = ledger.getBalance(customer.id) - entry.delta,
+                type = entry.type,
+                amountText = if (entry.items.isEmpty()) entry.amount.toPlainString() else "",
+                items = entry.items.map {
+                    DraftItem(UUID.randomUUID().toString(), it.productId, it.name, it.unit, it.unitPrice, Quantity.format(it.quantityMilli))
+                },
+                note = entry.note.orEmpty(),
+                occurredAt = entry.occurredAt,
+            )
+        } else if (route.customerId != null) {
+            val customer = customers.getCustomer(route.customerId)
+            state = if (customer == null) {
+                state.copy(isLoading = false, problem = EntryProblem.CUSTOMER_NOT_FOUND)
+            } else {
+                state.copy(isLoading = false, customer = customer, balanceBefore = ledger.getBalance(customer.id))
+            }
+        }
+    }
+
+    // ---- Customer ----
+
+    fun onCustomerQueryChange(value: String) {
+        _customerQuery.value = value.take(60)
+    }
+
+    fun selectCustomer(summary: CustomerSummary) {
+        state = state.copy(customer = summary.customer, balanceBefore = summary.balance, customerError = false)
+        _customerQuery.value = ""
+    }
+
+    fun clearCustomer() {
+        if (state.isCorrection) return
+        state = state.copy(customer = null, balanceBefore = Money.ZERO)
+    }
+
+    // ---- Fields ----
+
+    fun setType(type: EntryType) {
+        if (type == EntryType.REVERSAL) return
+        state = state.copy(type = type, amountError = null, itemsError = false)
+    }
+
+    fun onAmountChange(value: String) {
+        val filtered = value.filter { it.isDigit() || it == '.' || it == ',' }.take(14)
+        state = state.copy(amountText = filtered, amountError = null)
+    }
+
+    fun onNoteChange(value: String) {
+        state = state.copy(note = value.take(200))
+    }
+
+    fun onReasonChange(value: String) {
+        state = state.copy(reason = value.take(200), reasonError = false)
+    }
+
+    /** Sets the entry date; keeps the current time of day so same-day order stays natural. */
+    fun setDate(date: LocalDate) {
+        val zone = time.zone()
+        val now = time.nowMillis()
+        val nowTime = Instant.ofEpochMilli(now).atZone(zone).toLocalTime()
+        val millis = date.atTime(if (date == time.today()) nowTime else LocalTime.of(nowTime.hour, nowTime.minute))
+            .atZone(zone).toInstant().toEpochMilli()
+        state = state.copy(occurredAt = minOf(millis, now), dateError = false)
+    }
+
+    // ---- Items ----
+
+    fun onProductQueryChange(value: String) {
+        _productQuery.value = value.take(60)
+    }
+
+    fun onProductCategoryChange(categoryId: String?) {
+        _productCategory.value = categoryId
+    }
+
+    /** Adds one of [product], or one more if it's already on the list. */
+    fun addProduct(product: Product) {
+        val existing = state.items.firstOrNull { it.productId == product.id }
+        val items = if (existing != null) {
+            val q = (existing.quantityMilli ?: 0L) + Quantity.ONE
+            state.items.map { if (it.key == existing.key) it.copy(quantityText = Quantity.format(minOf(q, Quantity.MAX))) else it }
+        } else {
+            state.items + DraftItem(UUID.randomUUID().toString(), product.id, product.name, product.unit, product.price, "1")
+        }
+        state = state.copy(items = items, itemsError = false, amountError = null)
+    }
+
+    fun setQuantityText(key: String, text: String) {
+        val filtered = text.filter { it.isDigit() || it == '.' }.take(8)
+        state = state.copy(items = state.items.map { if (it.key == key) it.copy(quantityText = filtered) else it }, itemsError = false)
+    }
+
+    fun stepQuantity(key: String, up: Boolean) {
+        val items = state.items.mapNotNull { item ->
+            if (item.key != key) return@mapNotNull item
+            val q = item.quantityMilli ?: Quantity.ONE
+            val next = if (up) q + Quantity.ONE else q - Quantity.ONE
+            when {
+                next <= 0L -> null // stepping below 1 removes the line
+                else -> item.copy(quantityText = Quantity.format(minOf(next, Quantity.MAX)))
+            }
+        }
+        state = state.copy(items = items, itemsError = false)
+    }
+
+    fun removeItem(key: String) {
+        state = state.copy(items = state.items.filterNot { it.key == key })
+    }
+
+    // ---- Save ----
+
+    fun save(confirmed: Boolean = false) {
+        val s = state
+        if (s.isSaving || s.isLoading || s.saved || s.problem != null) return
+        val customer = s.customer
+        var amount: Money? = null
+        var amountError: EntryRules.AmountError? = null
+        var itemsError = false
+
+        if (s.usesItems) {
+            if (s.items.any { it.quantityMilli == null }) itemsError = true
+            else {
+                amountError = EntryRules.checkTotal(s.itemsTotal)
+                if (amountError == null) amount = s.itemsTotal
+            }
+        } else {
+            val (a, e) = EntryRules.parseAmount(s.amountText)
+            amount = a; amountError = e
+        }
+        val reasonError = s.isCorrection && !EntryRules.isReasonValid(s.reason)
+        val dateError = EntryRules.isInFuture(s.occurredAt, time.nowMillis())
+
+        if (customer == null || amount == null || itemsError || reasonError || dateError) {
+            state = s.copy(
+                customerError = customer == null,
+                amountError = amountError,
+                itemsError = itemsError,
+                reasonError = reasonError,
+                dateError = dateError,
+            )
+            return
+        }
+
+        if (!confirmed) {
+            val warnings = EntryRules.warnings(s.type, amount, s.balanceBefore)
+            if (warnings.isNotEmpty()) {
+                state = s.copy(warnings = warnings)
+                return
+            }
+        }
+
+        val newEntry = NewEntry(
+            id = entryId,
+            customerId = customer.id,
+            type = s.type,
+            amount = amount,
+            note = s.note.trim().ifEmpty { null },
+            occurredAt = s.occurredAt,
+            items = if (s.usesItems) s.items.map {
+                EntryItem(it.productId, it.name, it.unit, it.unitPrice, it.quantityMilli!!, it.lineTotal!!)
+            } else emptyList(),
+        )
+        state = s.copy(isSaving = true, warnings = emptyList(), saveError = false)
+        viewModelScope.launch {
+            try {
+                val orig = original
+                if (orig != null) ledger.correct(orig.id, newEntry, s.reason) else ledger.add(newEntry)
+                state = state.copy(isSaving = false, saved = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state = state.copy(isSaving = false, saveError = true)
+            }
+        }
+    }
+
+    fun dismissWarnings() {
+        state = state.copy(warnings = emptyList())
+    }
+
+    fun dismissSaveError() {
+        state = state.copy(saveError = false)
+    }
+
+    private companion object {
+        const val KEY_ENTRY_ID = "entry_id"
+    }
+}

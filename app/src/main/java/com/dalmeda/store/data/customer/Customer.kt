@@ -1,5 +1,6 @@
 package com.dalmeda.store.data.customer
 
+import com.dalmeda.store.core.money.Money
 import java.io.File
 
 /** A customer as the UI sees it. */
@@ -18,3 +19,10 @@ data class Customer(
     val initials: String get() = CustomerName.initials(name)
     val phoneDisplay: String? get() = phone?.let(PhoneNumber::display)
 }
+
+/** A customer with their current balance (positive = owes the shop, negative = advance). */
+data class CustomerSummary(
+    val customer: Customer,
+    val balance: Money,
+    val lastEntryAt: Long?,
+)

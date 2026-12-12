@@ -49,6 +49,8 @@ app/src/main/java/com/dalmeda/store/
 ├── data/
 │   ├── db/                  Room AppDatabase, entities, DAOs
 │   ├── customer/            Customer model, rules (phone/name/validation), repository
+│   ├── ledger/              Entries, balance maths, report maths, LedgerRepository
+│   ├── product/             Categories, products, rules, ProductRepository
 │   └── photo/PhotoStore.kt  Customer photo capture, resize, storage, thumbnails
 ├── ui/
 │   ├── AppRoot.kt           Scaffold + bottom navigation
@@ -56,9 +58,11 @@ app/src/main/java/com/dalmeda/store/
 │   ├── components/          Shared UI: top bar, amounts, balance label, search, empty state
 │   └── theme/               Colours (incl. ledger credit/payment colours), type, theme
 └── feature/
-    ├── ledger/              Home tab: customer list + search (ledger from Phase 3)
+    ├── ledger/              Home tab: dashboard, customer list + search
+    ├── entry/               Give credit / Receive payment / Correct, product picker
+    ├── reports/             Daily closing, period totals, top balances
     ├── customer/            Add/edit customer, customer profile
-    ├── pricelist/           Price list tab
+    ├── pricelist/           Price list tab: products and categories
     └── settings/            Settings tab
 docs/
 ├── ARCHITECTURE.md          Decisions (ADRs), data model, sync plan

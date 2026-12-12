@@ -39,8 +39,8 @@ class CustomerDaoTest {
     )
 
     private suspend fun search(q: String, includeArchived: Boolean = false) =
-        dao.observeSearch(CustomerSearch.escapeLike(CustomerName.normalize(q)), CustomerSearch.phoneDigits(q), includeArchived)
-            .first().map { it.id }
+        dao.observeSearch(CustomerSearch.escapeLike(CustomerName.normalize(q)), CustomerSearch.phoneDigits(q), includeArchived, false)
+            .first().map { it.customer.id }
 
     @Test fun search_by_name_part_case_insensitive_sorted() = runBlocking {
         dao.insert(customer("1", "Ravi Kumar"))
