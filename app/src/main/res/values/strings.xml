@@ -9,8 +9,68 @@
     <!-- Ledger home -->
     <string name="ledger_title">Credit Ledger</string>
     <string name="ledger_empty_title">No customers yet</string>
-    <string name="ledger_empty_body">Customers you register will appear here with their outstanding balance.</string>
+    <string name="ledger_empty_body">Tap “Add customer” to register your first customer.</string>
     <string name="search_customers_hint">Search by name or phone</string>
+
+    <string name="customer_add">Add customer</string>
+    <string name="customer_count_one">1 customer</string>
+    <string name="customer_count_many">%1$d customers</string>
+    <string name="customer_no_results_title">No match</string>
+    <string name="customer_no_results_body">No customer matches “%1$s”. Check the spelling or search by mobile number.</string>
+    <string name="customer_show_archived">Show archived customers</string>
+    <string name="customer_archived_tag">Archived</string>
+    <string name="customer_no_phone">No mobile number</string>
+
+    <!-- Add / edit customer -->
+    <string name="customer_new_title">New customer</string>
+    <string name="customer_edit_title">Edit customer</string>
+    <string name="field_name">Full name *</string>
+    <string name="field_phone">Mobile number</string>
+    <string name="field_phone_help">Optional · 10-digit mobile</string>
+    <string name="field_address">Address</string>
+    <string name="field_notes">Notes</string>
+    <string name="error_name_required">Enter the customer’s name</string>
+    <string name="error_name_short">Name is too short</string>
+    <string name="error_name_long">Name is too long (max %1$d characters)</string>
+    <string name="error_phone_invalid">Enter a valid 10-digit mobile number</string>
+    <string name="error_save_failed">Couldn’t save. Please try again.</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="photo_take">Take photo</string>
+    <string name="photo_choose">Gallery</string>
+    <string name="photo_remove">Remove photo</string>
+    <string name="photo_error">Couldn’t use that photo. Try another one.</string>
+    <string name="camera_unavailable">No camera app found on this phone</string>
+
+    <string name="dup_title">Customer may already exist</string>
+    <string name="dup_body">These customers have the same name or mobile number:</string>
+    <string name="dup_same_phone">Same mobile</string>
+    <string name="dup_same_name">Same name</string>
+    <string name="dup_open">Open</string>
+    <string name="dup_save_new">Save as new customer</string>
+    <string name="dup_save_anyway">Save anyway</string>
+
+    <string name="discard_title">Discard changes?</string>
+    <string name="discard_body">What you entered for this customer will be lost.</string>
+    <string name="discard_confirm">Discard</string>
+    <string name="discard_keep">Keep editing</string>
+
+    <!-- Customer detail -->
+    <string name="customer_since">Customer since %1$s</string>
+    <string name="customer_not_found">Customer not found</string>
+    <string name="customer_not_found_body">This customer may have been removed from this phone.</string>
+    <string name="section_contact">Contact</string>
+    <string name="action_call">Call</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_archive">Archive customer</string>
+    <string name="action_restore">Restore</string>
+    <string name="archive_title">Archive %1$s?</string>
+    <string name="archive_body">Archived customers are hidden from the customer list. Nothing is deleted, and you can restore them at any time.</string>
+    <string name="archive_confirm">Archive</string>
+    <string name="archived_banner">Archived — hidden from the customer list.</string>
+    <string name="dialer_unavailable">No phone app found</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_customer_photo">Customer photo</string>
 
     <!-- Price list -->
     <string name="price_list_title">Price List</string>

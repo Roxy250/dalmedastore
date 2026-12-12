@@ -69,16 +69,37 @@ The database is included in Android's own backup so an accidental uninstall
 on a phone with Google backup enabled can recover it. The app's explicit
 backup/restore/export (Phase 6) is the primary protection.
 
-## Data model (implemented from Phase 2)
+### ADR-010 — Duplicate customers: warn, don't block
+Same mobile number or same normalised name shows a warning listing the
+matches, with "Open" and "Save anyway". Family members often share one
+phone, so a hard unique constraint on phone would stop real registrations.
+
+### ADR-011 — Archive instead of delete
+Customers are never deleted (ledger entries will reference them). Archived
+customers are hidden from the list, can be shown from the menu, and restored.
+
+### ADR-012 — Customer photos
+Camera (via FileProvider, no CAMERA permission needed) or system photo picker.
+Photos are rotated upright, resized to 720px JPEG and kept in app-private
+`files/customer_photos/`. The database stores only the file name, so a restored
+backup on a new phone (Phase 6) resolves photos correctly. A new file name is
+used on every change so cached thumbnails never go stale.
+
+### ADR-013 — Form state survives process death
+On low-memory phones Android may kill the app while the camera is open. The
+add/edit form mirrors its fields and staged photo into `SavedStateHandle`, so
+the user returns to exactly what they typed.
+
+## Data model (customers implemented in Phase 2)
 
 All primary keys are **UUID strings** generated on the device, so records
 created offline on two phones never collide when synced (Phase 7).
 
 ```
-customers
+customers                            -- Room v1 (Phase 2)
   id TEXT PK (UUID)        name TEXT            name_normalized TEXT (search/dup check)
-  phone TEXT NULL (unique when present, digits only)
-  address TEXT NULL        notes TEXT NULL      photo_path TEXT NULL
+  phone TEXT NULL (10-digit Indian mobile; duplicates warned, not blocked)
+  address TEXT NULL        notes TEXT NULL      photo_file TEXT NULL (file name only)
   created_at INTEGER       updated_at INTEGER   archived INTEGER (0/1)
   -- Aadhaar deliberately not stored (privacy; not required for credit tracking)
 

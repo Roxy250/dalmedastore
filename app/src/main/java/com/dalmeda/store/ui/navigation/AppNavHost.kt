@@ -7,6 +7,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
+import com.dalmeda.store.feature.customer.AddEditCustomerScreen
+import com.dalmeda.store.feature.customer.CustomerDetailScreen
 import com.dalmeda.store.feature.ledger.LedgerHomeScreen
 import com.dalmeda.store.feature.pricelist.PriceListScreen
 import com.dalmeda.store.feature.settings.SettingsScreen
@@ -22,7 +24,38 @@ fun AppNavHost(
         modifier = modifier,
     ) {
         navigation<LedgerGraph>(startDestination = LedgerHomeRoute) {
-            composable<LedgerHomeRoute> { LedgerHomeScreen() }
+            composable<LedgerHomeRoute> {
+                LedgerHomeScreen(
+                    onAddCustomer = { navController.navigate(AddEditCustomerRoute()) },
+                    onOpenCustomer = { id -> navController.navigate(CustomerDetailRoute(id)) },
+                )
+            }
+            composable<CustomerDetailRoute> {
+                CustomerDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onEdit = { id -> navController.navigate(AddEditCustomerRoute(id)) },
+                )
+            }
+            composable<AddEditCustomerRoute> {
+                AddEditCustomerScreen(
+                    onBack = { navController.popBackStack() },
+                    onSaved = { id, isNew ->
+                        if (isNew) {
+                            // Replace the form with the new customer's profile, so Back returns to the list.
+                            navController.navigate(CustomerDetailRoute(id)) {
+                                popUpTo<AddEditCustomerRoute> { inclusive = true }
+                            }
+                        } else {
+                            navController.popBackStack()
+                        }
+                    },
+                    onOpenExisting = { id ->
+                        navController.navigate(CustomerDetailRoute(id)) {
+                            popUpTo<AddEditCustomerRoute> { inclusive = true }
+                        }
+                    },
+                )
+            }
         }
         navigation<PriceListGraph>(startDestination = PriceListRoute) {
             composable<PriceListRoute> { PriceListScreen() }
@@ -40,7 +73,6 @@ fun AppNavHost(
  */
 fun NavHostController.navigateToTopLevel(destination: TopLevelDestination, alreadySelected: Boolean) {
     if (alreadySelected) {
-        // Pop to the tab's start screen (e.g. from a customer back to the list).
         popBackStack(destination.startRoute, inclusive = false)
         return
     }

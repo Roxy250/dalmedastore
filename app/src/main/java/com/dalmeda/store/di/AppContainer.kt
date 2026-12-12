@@ -3,19 +3,19 @@ package com.dalmeda.store.di
 import android.content.Context
 import com.dalmeda.store.core.time.SystemTimeProvider
 import com.dalmeda.store.core.time.TimeProvider
+import com.dalmeda.store.data.customer.CustomerRepository
+import com.dalmeda.store.data.db.AppDatabase
+import com.dalmeda.store.data.photo.PhotoStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 /**
  * Manual dependency container (see docs/ARCHITECTURE.md, ADR-003).
+ * One instance lives in [com.dalmeda.store.DAlmedaApp]. Everything is lazy
+ * so app start stays fast.
  *
- * One instance lives in [com.dalmeda.store.DAlmedaApp]. Repositories are
- * added here as each phase lands, created lazily so startup stays fast:
- *
- *   Phase 2: database, customerRepository
- *   Phase 3: ledgerRepository
- *   Phase 4: productRepository
+ *   Phase 3: ledgerRepository · Phase 4: productRepository
  */
 class AppContainer(context: Context) {
 
@@ -23,6 +23,14 @@ class AppContainer(context: Context) {
 
     val timeProvider: TimeProvider = SystemTimeProvider
 
-    /** For work that must finish even if the screen that started it closes (e.g. a save). */
+    /** For work that must finish even if the screen that started it closes. */
     val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val database: AppDatabase by lazy { AppDatabase.build(appContext) }
+
+    val photoStore: PhotoStore by lazy { PhotoStore(appContext) }
+
+    val customerRepository: CustomerRepository by lazy {
+        CustomerRepository(database.customerDao(), photoStore, timeProvider)
+    }
 }

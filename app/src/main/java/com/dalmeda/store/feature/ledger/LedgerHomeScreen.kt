@@ -1,88 +1,207 @@
 package com.dalmeda.store.feature.ledger
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dalmeda.store.R
-import com.dalmeda.store.core.money.Money
-import com.dalmeda.store.ui.components.AmountKind
-import com.dalmeda.store.ui.components.AmountText
+import com.dalmeda.store.data.customer.Customer
+import com.dalmeda.store.di.AppViewModelProvider
 import com.dalmeda.store.ui.components.AppTopBar
+import com.dalmeda.store.ui.components.CustomerAvatar
 import com.dalmeda.store.ui.components.EmptyState
-import com.dalmeda.store.ui.theme.DAlmedaTheme
+import com.dalmeda.store.ui.components.ListAvatarSize
+import com.dalmeda.store.ui.components.SearchField
 
 /**
- * Home tab. Phase 1: empty state plus the colour key staff will see on
- * every ledger screen. Phase 2 adds the customer list, search and the
- * "Add customer" button; Phase 3 adds today's summary and quick entry.
+ * Home tab: the customer list with search. Phase 3 adds each customer's
+ * balance to the rows and today's totals above the list.
  */
 @Composable
-fun LedgerHomeScreen() {
-    Scaffold(topBar = { AppTopBar(title = stringResource(R.string.app_name)) }) { padding ->
+fun LedgerHomeScreen(
+    onAddCustomer: () -> Unit,
+    onOpenCustomer: (String) -> Unit,
+    viewModel: CustomerListViewModel = viewModel(factory = AppViewModelProvider.Factory),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            AppTopBar(
+                title = stringResource(R.string.app_name),
+                actions = {
+                    if (state.archivedCount > 0) {
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.cd_more_options))
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.customer_show_archived)) },
+                                    trailingIcon = { Checkbox(checked = state.showArchived, onCheckedChange = null) },
+                                    onClick = {
+                                        viewModel.toggleShowArchived()
+                                        menuOpen = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            if (!state.isLoading) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddCustomer,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.customer_add)) },
+                )
+            }
+        },
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(padding),
         ) {
-            EmptyState(
-                icon = Icons.Filled.Person,
-                title = stringResource(R.string.ledger_empty_title),
-                body = stringResource(R.string.ledger_empty_body),
-            )
-            LedgerColourKey()
+            val hasAnyVisible = state.activeCount > 0 || (state.showArchived && state.archivedCount > 0)
+            if (hasAnyVisible || query.isNotEmpty()) {
+                SearchField(
+                    query = query,
+                    onQueryChange = viewModel::onQueryChange,
+                    placeholder = stringResource(R.string.search_customers_hint),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            when {
+                state.isLoading -> Unit // Room answers in milliseconds; avoid a spinner flash.
+
+                !hasAnyVisible && query.isEmpty() -> EmptyState(
+                    icon = Icons.Filled.Person,
+                    title = stringResource(R.string.ledger_empty_title),
+                    body = stringResource(R.string.ledger_empty_body),
+                    modifier = Modifier.weight(1f),
+                    action = {
+                        Button(onClick = onAddCustomer) { Text(stringResource(R.string.customer_add)) }
+                    },
+                )
+
+                state.customers.isEmpty() -> EmptyState(
+                    icon = Icons.Filled.Search,
+                    title = stringResource(R.string.customer_no_results_title),
+                    body = stringResource(R.string.customer_no_results_body, query.trim()),
+                )
+
+                else -> CustomerList(state.customers, query.isEmpty(), onOpenCustomer)
+            }
         }
     }
 }
 
 @Composable
-private fun LedgerColourKey() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+private fun CustomerList(customers: List<Customer>, showCount: Boolean, onOpenCustomer: (String) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 96.dp), // keep the last row clear of the FAB
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("How amounts are shown", style = MaterialTheme.typography.titleMedium)
-            KeyRow(stringResource(R.string.label_credit)) { AmountText(Money.ofRupees(300), AmountKind.CREDIT) }
-            KeyRow(stringResource(R.string.label_payment)) { AmountText(Money.ofRupees(200), AmountKind.PAYMENT) }
+        if (showCount) {
+            item(key = "count") {
+                Text(
+                    text = if (customers.size == 1) stringResource(R.string.customer_count_one)
+                    else stringResource(R.string.customer_count_many, customers.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+        }
+        items(customers, key = { it.id }) { customer ->
+            CustomerRow(customer, onClick = { onOpenCustomer(customer.id) })
+            HorizontalDivider(modifier = Modifier.padding(start = 76.dp))
         }
     }
 }
 
 @Composable
-private fun KeyRow(label: String, amount: @Composable () -> Unit) {
+private fun CustomerRow(customer: Customer, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        amount()
+        CustomerAvatar(
+            initials = customer.initials,
+            photoFile = customer.photoFile,
+            size = ListAvatarSize,
+            colorKey = customer.id,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                customer.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                customer.phoneDisplay ?: stringResource(R.string.customer_no_phone),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (customer.archived) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Text(
+                    stringResource(R.string.customer_archived_tag),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
     }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun LedgerHomePreview() {
-    DAlmedaTheme { LedgerHomeScreen() }
 }

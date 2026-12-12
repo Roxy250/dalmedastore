@@ -65,7 +65,7 @@ fun SettingsScreen() {
 /** Mirrors docs/PROGRESS.md. Update `done` as each phase ships. */
 private enum class BuildPhase(val title: String, val done: Boolean) {
     P1("1 · App foundation & navigation", true),
-    P2("2 · Customers", false),
+    P2("2 · Customers", true),
     P3("3 · Credit ledger & payments", false),
     P4("4 · Price list", false),
     P5("5 · Dashboard & reports", false),

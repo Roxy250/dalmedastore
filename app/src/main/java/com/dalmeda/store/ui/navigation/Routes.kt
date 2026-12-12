@@ -34,6 +34,11 @@ import kotlinx.serialization.Serializable
 @Serializable object PriceListRoute
 @Serializable object SettingsRoute
 
+// Customer screens (inside LedgerGraph)
+@Serializable data class CustomerDetailRoute(val customerId: String)
+/** [customerId] null = register a new customer. */
+@Serializable data class AddEditCustomerRoute(val customerId: String? = null)
+
 enum class TopLevelDestination(
     val graph: Any,
     val startRoute: Any,

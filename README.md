@@ -4,7 +4,7 @@ A lightweight, offline-first digital replacement for the shop's paper credit
 notebook: customers, credit ("udhaar") entries, partial payments, a price list,
 daily summaries, backups, and (later) sync across the shop's phones.
 
-**Status:** Phase 1 of 8 complete — see [docs/PROGRESS.md](docs/PROGRESS.md).
+**Status:** Phase 1 verified on device; Phase 2 (customers) built — see [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Tech stack
 
@@ -30,7 +30,7 @@ Command line:
 ```bash
 ./gradlew assembleDebug          # APK at app/build/outputs/apk/debug/
 ./gradlew testDebugUnitTest      # JVM unit tests
-./gradlew connectedDebugAndroidTest   # device tests (from Phase 2)
+./gradlew connectedDebugAndroidTest   # Room tests on a connected phone/emulator
 ```
 
 The debug build installs as `com.dalmeda.store.debug`, so it can sit beside the
@@ -46,20 +46,27 @@ app/src/main/java/com/dalmeda/store/
 ├── core/
 │   ├── money/Money.kt       Paise-based money type, Indian formatting, input parsing
 │   └── time/TimeProvider.kt Injectable clock + date/time display formats
-├── data/                    (Phase 2+) Room entities, DAOs, repositories
+├── data/
+│   ├── db/                  Room AppDatabase, entities, DAOs
+│   ├── customer/            Customer model, rules (phone/name/validation), repository
+│   └── photo/PhotoStore.kt  Customer photo capture, resize, storage, thumbnails
 ├── ui/
 │   ├── AppRoot.kt           Scaffold + bottom navigation
 │   ├── navigation/          Type-safe routes, NavHost, tab switching
 │   ├── components/          Shared UI: top bar, amounts, balance label, search, empty state
 │   └── theme/               Colours (incl. ledger credit/payment colours), type, theme
 └── feature/
-    ├── ledger/              Home / credit ledger tab
+    ├── ledger/              Home tab: customer list + search (ledger from Phase 3)
+    ├── customer/            Add/edit customer, customer profile
     ├── pricelist/           Price list tab
     └── settings/            Settings tab
 docs/
 ├── ARCHITECTURE.md          Decisions (ADRs), data model, sync plan
 └── PROGRESS.md              Checklist of done / remaining work
 ```
+
+Room writes the database schema to `app/schemas/` on each build. Keep that
+folder (and commit it if you use Git): it is needed to write and test migrations.
 
 ## Conventions
 

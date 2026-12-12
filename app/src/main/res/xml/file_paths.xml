@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the photo staging folder is shared, and only with the camera app, only while it takes a photo. -->
+<paths>
+    <cache-path name="photo_staging" path="photo_staging/" />
+</paths>

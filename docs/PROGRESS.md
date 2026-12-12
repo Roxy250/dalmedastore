@@ -2,36 +2,27 @@
 
 Legend: [x] done and verified · [~] written, awaiting on-device verification · [ ] to do
 
-## Phase 1 — Project setup, architecture, navigation, UI foundation
+## Phase 1 — Project setup, architecture, navigation, UI foundation ✅
+- [x] Gradle project, version catalog, wrapper, dependencies, R8 release config
+- [x] `Money` (paise, Indian format, strict parsing) and `TimeProvider` — unit tested
+- [x] Theme, ledger colours, bottom navigation with per-tab back stacks
+- [x] Shared components, three tab screens, docs, CI workflow
+- [x] **Verified:** built in Android Studio and run on a real phone (11 Dec 2026)
 
-- [x] Gradle project (Kotlin DSL), version catalog, Gradle 8.11.1 wrapper
-- [x] Dependencies: Compose BOM, Material 3, Navigation (type-safe), Room + KSP, DataStore, coroutines, desugaring
-- [x] Release build: R8 minify + resource shrinking; debug build uses `.debug` app ID
-- [x] `Money` type (paise, Indian formatting, strict parsing, overflow-safe) — **8 unit tests pass**
-- [x] `TimeProvider` + date/time formatting in shop time zone — **3 unit tests pass**
-- [~] Manifest, launcher icon (adaptive + API 24-25 fallback), backup rules
-- [~] Theme: brand colours, light/dark, ledger credit/payment colours, typography
-- [~] Navigation: bottom bar (Ledger, Price List, Settings), per-tab back stacks, bottom bar hidden on detail screens
-- [~] Shared components: AppTopBar, EmptyState, AmountText, BalanceLabel, SearchField
-- [~] Tab screens: Ledger home (empty state + colour key), Price List (empty state), Settings (About + build status)
-- [x] README, ARCHITECTURE (ADRs, data model, sync plan), this checklist
-- [x] GitHub Actions workflow to build + unit test on every push
+## Phase 2 — Local database, customers  ← CURRENT (awaiting on-device check)
+- [~] Room `AppDatabase` v1: `customers` table, indexes, schema export to `app/schemas/`
+- [~] `CustomerRepository`: create, update, archive/restore, search, duplicate lookup
+- [x] Customer rules: Indian mobile normalisation, name cleaning, validation, LIKE escaping — **13 unit tests pass**
+- [~] Ledger home: customer list, search by name or mobile, count, "Show archived" menu, empty states, Add customer button
+- [~] Add/Edit customer form: validation messages, duplicate warning (open existing / save anyway), discard-changes guard, survives app being killed while camera is open
+- [~] Customer photo: camera or gallery, EXIF rotation fixed, resized to 720px, app-private storage, cached thumbnails
+- [~] Customer profile: photo, name, customer-since date, tap-to-call, address, notes, archive/restore
+- [~] On-device Room tests: `CustomerDaoTest` (6 tests) — run `./gradlew connectedDebugAndroidTest`
 
-**Verification note:** the `core/` package was compiled (warnings as errors) and
-its unit tests run. The Android/Compose layer could not be compiled in the
-development sandbox (no Android SDK access), so the first full build happens in
-Android Studio or CI. Items marked [~] become [x] after that build and a run on a phone.
+**To verify Phase 2:** register customers with and without phone/photo, search by name and by
+part of a number, try a duplicate phone, edit, archive, show archived, restore, take a photo with the camera.
 
-## Phase 2 — Local database, customers  ← NEXT
-- [ ] Room `AppDatabase` v1 with `customers`, schema export, migration test scaffold
-- [ ] `CustomerRepository` (add, edit, archive, search by name/phone, duplicate detection)
-- [ ] Add/Edit customer screen with validation (phone normalisation, duplicate warning)
-- [ ] Customer list on Ledger home with search
-- [ ] Customer detail screen (contact info; balance/history wired in Phase 3)
-- [ ] Optional photo (camera/gallery → app-private storage, compressed)
-- [ ] DAO + repository tests
-
-## Phase 3 — Credit ledger
+## Phase 3 — Credit ledger  ← NEXT
 - [ ] `ledger_entries` table (append-only), migration 1→2
 - [ ] New credit / Receive payment flows (amount keypad, note, auto timestamp)
 - [ ] Balance computed from entries; outstanding / advance / settled display
