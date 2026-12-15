@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dalmeda.store.di.AppViewModelProvider
+import com.dalmeda.store.core.settings.BillFormat
 import com.dalmeda.store.ui.i18n.AppLanguage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,6 +101,19 @@ fun SettingsScreen(
                 HorizontalDivider()
                 Text(
                     appString(R.string.settings_language_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 10.dp),
+                )
+            }
+            val billFormat by viewModel.billFormat.collectAsStateWithLifecycle()
+            SettingsSection(appString(R.string.settings_section_bill_format)) {
+                LanguageRow(appString(R.string.bill_format_pdf), billFormat == BillFormat.PDF) { viewModel.setBillFormat(BillFormat.PDF) }
+                HorizontalDivider()
+                LanguageRow(appString(R.string.bill_format_receipt), billFormat == BillFormat.RECEIPT) { viewModel.setBillFormat(BillFormat.RECEIPT) }
+                HorizontalDivider()
+                Text(
+                    appString(R.string.bill_format_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 10.dp),

@@ -1,6 +1,7 @@
 package com.dalmeda.store.data.bill
 
 import com.dalmeda.store.core.money.Money
+import com.dalmeda.store.data.ledger.PriceEngine
 import com.dalmeda.store.data.customer.PhoneNumber
 
 /** The letterhead printed on every bill. Edited in Settings; copied into each bill when it is made. */
@@ -40,7 +41,11 @@ data class BillItem(
     val unitPrice: Money,
     val quantityMilli: Long,
     val lineTotal: Money,
-)
+    /** The price-list price at the time. [unitPrice] is what was charged; the difference is the discount. */
+    val listPrice: Money = unitPrice,
+) {
+    val discount: Money get() = PriceEngine.discount(listPrice, unitPrice, quantityMilli)
+}
 
 data class Bill(
     val id: String,
@@ -60,6 +65,12 @@ data class Bill(
 ) {
     /** "0007" */
     val numberLabel: String get() = number.toString().padStart(4, '0')
+
+    /** Total saved by the customer on this bill (bulk prices and manual reductions). Zero when none. */
+    val savings: Money get() = Money.sum(items.map { it.discount })
+
+    /** Items at list prices, before any discount. */
+    val subtotal: Money get() = total + savings
 }
 
 data class NewBill(

@@ -72,4 +72,6 @@ data class BillItemEntity(
     @ColumnInfo(name = "unit_price_paise") val unitPricePaise: Long,
     @ColumnInfo(name = "quantity_milli") val quantityMilli: Long,
     @ColumnInfo(name = "line_total_paise") val lineTotalPaise: Long,
+    /** Price-list price at the time; 0 on rows made before discounts existed (= same as the price charged). */
+    @ColumnInfo(name = "list_price_paise", defaultValue = "0") val listPricePaise: Long = 0,
 )

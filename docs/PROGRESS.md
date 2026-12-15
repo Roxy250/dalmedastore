@@ -57,7 +57,18 @@ by picking them; open Reports (calendar icon on Ledger) and share today's summar
 - [~] Database v3 migration keeps all customers; `MigrationTest` added
 - [x] Aadhaar rules unit-tested (49 JVM tests pass)
 
-## Update 0.7.3 — Quiet locks, several prices per item, new items in the picker  ← CURRENT (not yet compiled)
+## Update 0.8.0 — Price variants, bulk prices, manual price, slim receipt  ← CURRENT (not yet compiled)
+- [~] Other prices: no more 6-price limit (20), edited as removable chips
+- [~] Bulk price per product ("from 3 kg ₹48, from 5 kg ₹46"), applies to the usual price only, whole line gets the tier price
+- [~] Billing and credit entry: tap a line's price to change it for this bill only; "Use price list price" goes back
+- [~] Discounts shown: struck-through list price, "Saved ₹x" per line, "You saved" under the total, Discount rows on the PDF and receipt
+- [~] Bill and ledger lines keep the list price (schema v7); old rows show no discount
+- [~] Settings → Bill format: A4 PDF (default) or slim black-and-white receipt image; the other is in the bill's ⋮ menu
+- [~] Receipt image: narrow, pure black on white, wraps long names, height follows content, QR turned black and white, drawn from the saved bill
+- [~] Database v7 migration; `MigrationTest` 6→7 and 1→7
+- [x] Price engine, bulk rows and discount rules unit-tested (82 JVM tests pass)
+
+## Update 0.7.3 — Quiet locks, several prices per item, new items in the picker
 - [~] Lock banners removed: locked simply hides the edit controls, no message
 - [~] Products can have other prices (₹10 and ₹35 soap): "Other prices" field in the product form; the picker asks "Which price?"
 - [~] Same product at two prices makes two bill lines; same product and price merges

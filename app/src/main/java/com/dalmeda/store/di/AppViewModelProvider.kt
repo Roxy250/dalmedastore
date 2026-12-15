@@ -54,7 +54,7 @@ object AppViewModelProvider {
         }
         initializer {
             val c = container()
-            BillViewViewModel(createSavedStateHandle(), c.billRepository, c.billPdfWriter, c.timeProvider, c.appSettings)
+            BillViewViewModel(createSavedStateHandle(), c.billRepository, c.billPdfWriter, c.billReceiptWriter, c.timeProvider, c.appSettings)
         }
     }
 }

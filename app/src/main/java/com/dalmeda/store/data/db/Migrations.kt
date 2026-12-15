@@ -107,5 +107,14 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+    /** v6 → v7: bulk prices on products; list price on bill and ledger lines so discounts are visible. */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `products` ADD COLUMN `bulk_tiers` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `bill_items` ADD COLUMN `list_price_paise` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `ledger_entry_items` ADD COLUMN `list_price_paise` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 }

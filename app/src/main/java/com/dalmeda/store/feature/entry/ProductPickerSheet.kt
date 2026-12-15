@@ -72,7 +72,7 @@ fun ProductPickerSheet(
     choosingPrice?.let { product ->
         PriceChoiceDialog(
             product = product,
-            onChosen = { price -> choosingPrice = null; chosen(product.copy(price = price, extraPrices = emptyList())) },
+            onChosen = { price -> choosingPrice = null; chosen(product.copy(price = price, extraPrices = emptyList(), bulkTiers = if (price == product.price) product.bulkTiers else emptyList())) },
             onDismiss = { choosingPrice = null },
         )
     }

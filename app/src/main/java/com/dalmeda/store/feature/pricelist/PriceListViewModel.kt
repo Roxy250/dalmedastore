@@ -14,6 +14,8 @@ import com.dalmeda.store.data.product.ProductInput
 import com.dalmeda.store.data.product.ProductRepository
 import com.dalmeda.store.data.product.ProductRules
 import com.dalmeda.store.data.product.ProductSaveResult
+import com.dalmeda.store.data.product.TierInput
+import com.dalmeda.store.data.ledger.Quantity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,7 @@ data class ProductForm(
     val price: String = "",
     val unit: String = "",
     val extraPrices: String = "",
+    val tiers: List<TierInput> = emptyList(),
     val categoryId: String? = null,
     val errors: ProductErrors = ProductErrors(),
     val isSaving: Boolean = false,
@@ -96,6 +99,7 @@ class PriceListViewModel(
             price = product.price.toPlainString(),
             unit = product.unit.orEmpty(),
             extraPrices = product.extraPrices.joinToString(", ") { it.toPlainString() },
+            tiers = product.bulkTiers.map { TierInput(Quantity.format(it.minQuantityMilli), it.price.toPlainString()) },
             categoryId = product.categoryId,
         )
     }
@@ -109,7 +113,34 @@ class PriceListViewModel(
         name = if (old.name != new.name) null else new.errors.name,
         price = if (old.price != new.price) null else new.errors.price,
         extraPrices = if (old.extraPrices != new.extraPrices) false else new.errors.extraPrices,
+        tiers = if (old.tiers != new.tiers || old.unit != new.unit) false else new.errors.tiers,
     )
+
+    /** Adds a price to the "other prices" chips. Returns false if it is not a valid new price. */
+    fun addExtraPrice(text: String): Boolean {
+        val f = form ?: return false
+        val m = com.dalmeda.store.core.money.Money.parse(text) ?: return false
+        if (!m.isPositive) return false
+        val current = ProductRules.parseExtraPrices(f.extraPrices, null) ?: emptyList()
+        if (m in current || current.size >= ProductRules.MAX_EXTRA_PRICES) return false
+        updateForm { it.copy(extraPrices = (current + m).sorted().joinToString(", ") { p -> p.toPlainString() }) }
+        return true
+    }
+
+    fun removeExtraPrice(text: String) {
+        updateForm { f ->
+            val keep = f.extraPrices.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != text }
+            f.copy(extraPrices = keep.joinToString(", "))
+        }
+    }
+
+    fun addTierRow() = updateForm { if (it.tiers.size >= ProductRules.MAX_TIERS) it else it.copy(tiers = it.tiers + TierInput("", "")) }
+
+    fun changeTierRow(index: Int, row: TierInput) = updateForm { f ->
+        f.copy(tiers = f.tiers.mapIndexed { i, r -> if (i == index) row else r })
+    }
+
+    fun removeTierRow(index: Int) = updateForm { f -> f.copy(tiers = f.tiers.filterIndexed { i, _ -> i != index }) }
 
     fun cancelForm() {
         form = null
@@ -121,7 +152,7 @@ class PriceListViewModel(
         form = f.copy(isSaving = true)
         viewModelScope.launch {
             try {
-                when (val r = repository.saveProduct(f.id, ProductInput(f.name, f.price, f.unit, f.categoryId, f.extraPrices))) {
+                when (val r = repository.saveProduct(f.id, ProductInput(f.name, f.price, f.unit, f.categoryId, f.extraPrices, f.tiers))) {
                     is ProductSaveResult.Saved -> form = null
                     is ProductSaveResult.Invalid -> form = f.copy(errors = r.errors, isSaving = false)
                 }

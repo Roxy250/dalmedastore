@@ -270,7 +270,7 @@ class BackupManager(
 
     private companion object {
         const val FORMAT = 1
-        const val DB_VERSION = 6
+        const val DB_VERSION = 7
         const val MANIFEST = "manifest.json"
         const val SETTINGS = "settings.json"
 

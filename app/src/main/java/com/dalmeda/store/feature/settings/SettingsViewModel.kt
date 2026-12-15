@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dalmeda.store.core.settings.AppSettings
+import com.dalmeda.store.core.settings.BillFormat
 import com.dalmeda.store.data.backup.BackupManager
 import com.dalmeda.store.data.backup.RestoreResult
 import com.dalmeda.store.data.bill.ShopDetails
@@ -86,6 +87,9 @@ class SettingsViewModel(
     val shop: StateFlow<ShopDetails> = settings.shop
 
     fun setLanguage(language: AppLanguage) = settings.setLanguage(language)
+
+    val billFormat: StateFlow<BillFormat> = settings.billFormat
+    fun setBillFormat(format: BillFormat) = settings.setBillFormat(format)
 
     var shopForm by mutableStateOf<ShopForm?>(null)
         private set

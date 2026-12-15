@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** What the Share button sends: the A4 PDF, or the slim black-and-white receipt image. */
+enum class BillFormat { PDF, RECEIPT }
+
 /**
  * Small app preferences. Language is English unless the user picks Kannada in Settings;
  * the phone's own language is never consulted. Stored in SharedPreferences so it survives restarts.
@@ -85,7 +88,18 @@ class AppSettings(context: Context) {
         _billsLocked.value = locked
     }
 
+    private val _billFormat = MutableStateFlow(
+        if (prefs.getString(KEY_BILL_FORMAT, null) == BillFormat.RECEIPT.name) BillFormat.RECEIPT else BillFormat.PDF
+    )
+    val billFormat: StateFlow<BillFormat> = _billFormat.asStateFlow()
+
+    fun setBillFormat(format: BillFormat) {
+        prefs.edit().putString(KEY_BILL_FORMAT, format.name).apply()
+        _billFormat.value = format
+    }
+
     private companion object {
+        const val KEY_BILL_FORMAT = "bill_format"
         const val KEY_LANGUAGE = "language"
         const val KEY_SHOP_NAME = "shop_name"
         const val KEY_SHOP_PHONE = "shop_phone"

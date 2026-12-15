@@ -129,6 +129,7 @@ class LedgerRepository(
                     quantityMilli = item.quantityMilli,
                     lineTotalPaise = item.lineTotal.paise,
                     position = i,
+                    listPricePaise = item.listPrice.paise,
                 )
             })
         }
@@ -177,7 +178,10 @@ class LedgerRepository(
         replacesEntryId = replacesEntryId,
         reason = reason,
         items = items.sortedBy { it.position }.map {
-            EntryItem(it.productId, it.name, it.unit, Money(it.unitPricePaise), it.quantityMilli, Money(it.lineTotalPaise))
+            EntryItem(
+                it.productId, it.name, it.unit, Money(it.unitPricePaise), it.quantityMilli, Money(it.lineTotalPaise),
+                listPrice = Money(if (it.listPricePaise > 0) it.listPricePaise else it.unitPricePaise),
+            )
         },
     )
 

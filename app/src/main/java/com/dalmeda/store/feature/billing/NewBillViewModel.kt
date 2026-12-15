@@ -115,7 +115,7 @@ class NewBillViewModel(
                     isEditing = true,
                     editingLabel = bill.numberLabel,
                     items = bill.items.map {
-                        DraftItem(UUID.randomUUID().toString(), null, it.name, it.unit, it.unitPrice, Quantity.format(it.quantityMilli))
+                        DraftItem(UUID.randomUUID().toString(), null, it.name, it.unit, it.unitPrice, Quantity.format(it.quantityMilli), listPrice = it.listPrice, manual = true)
                     },
                 )
             }
@@ -156,7 +156,7 @@ class NewBillViewModel(
 
     /** Adds [quantityMilli] of [product] (one by default) at its current price; the same product and price merge into one line. */
     fun addProduct(product: Product, quantityMilli: Long = Quantity.ONE) {
-        val line = DraftItem(UUID.randomUUID().toString(), product.id, product.name, product.unit, product.price, Quantity.format(quantityMilli))
+        val line = DraftItem(UUID.randomUUID().toString(), product.id, product.name, product.unit, product.price, Quantity.format(quantityMilli), listPrice = product.price, tiers = product.bulkTiers)
         state = state.copy(items = state.items.plusMerged(line), itemsMissing = false, quantityError = false, totalError = null)
     }
 
@@ -175,7 +175,7 @@ class NewBillViewModel(
 
     fun setQuantityText(key: String, text: String) {
         val filtered = text.filter { it.isDigit() || it == '.' || it.lowercaseChar() in "kgml " }.take(12)
-        state = state.copy(items = state.items.map { if (it.key == key) it.copy(quantityText = filtered) else it }, quantityError = false)
+        state = state.copy(items = state.items.map { if (it.key == key) it.copy(quantityText = filtered).repriced() else it }, quantityError = false)
     }
 
     fun stepQuantity(key: String, up: Boolean) {
@@ -184,9 +184,19 @@ class NewBillViewModel(
             val q = item.quantityMilli ?: Quantity.ONE
             val step = Quantity.stepFor(item.unit)
             val next = if (up) q + step else q - step
-            if (next <= 0L) null else item.copy(quantityText = Quantity.format(minOf(next, Quantity.MAX)))
+            if (next <= 0L) null else item.copy(quantityText = Quantity.format(minOf(next, Quantity.MAX))).repriced()
         }
         state = state.copy(items = items, quantityError = false)
+    }
+
+    /** Charge a hand-typed price on one line of this bill. The price list itself is never touched. */
+    fun setManualPrice(key: String, price: Money) {
+        state = state.copy(items = state.items.map { if (it.key == key) it.withManualPrice(price) else it })
+    }
+
+    /** Back to the price-list (or bulk) price on one line. */
+    fun resetPrice(key: String) {
+        state = state.copy(items = state.items.map { if (it.key == key) it.withListPrice() else it })
     }
 
     fun removeItem(key: String) {
@@ -208,7 +218,7 @@ class NewBillViewModel(
         state = s.copy(isSaving = true, saveError = false)
         viewModelScope.launch {
             try {
-                val lines = s.items.map { BillItem(it.productId, it.name, it.unit, it.unitPrice, it.quantityMilli!!, it.lineTotal!!) }
+                val lines = s.items.map { BillItem(it.productId, it.name, it.unit, it.unitPrice, it.quantityMilli!!, it.lineTotal!!, it.list) }
                 val bill = if (s.isEditing) bills.update(route.editBillId!!, lines) else bills.create(
                     NewBill(
                         id = billId,

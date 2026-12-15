@@ -1,5 +1,6 @@
 package com.dalmeda.store.feature.entry
 
+import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.ui.i18n.appString
 import android.app.DatePickerDialog
 import androidx.compose.foundation.clickable
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -342,12 +344,23 @@ private fun EntryForm(
                                 onStep = { up -> viewModel.stepQuantity(item.key, up) },
                                 onQuantityChange = { viewModel.setQuantityText(item.key, it) },
                                 onRemove = { viewModel.removeItem(item.key) },
+                                onSetPrice = { viewModel.setManualPrice(item.key, it) },
+                                onResetPrice = { viewModel.resetPrice(item.key) },
                             )
                         }
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
                             Text(appString(R.string.entry_items_total), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text(state.itemsTotal.format(), style = AmountTextStyle.copy(fontSize = 20.sp), color = accent)
+                        }
+                        val saved = Money.sum(state.items.map { it.discount })
+                        if (saved.isPositive) {
+                            Text(
+                                appString(R.string.bill_you_saved, saved.format()),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = AppTheme.ledger.payment,
+                                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                            )
                         }
                     }
                 }
@@ -470,7 +483,18 @@ fun ItemRow(
     onStep: (up: Boolean) -> Unit,
     onQuantityChange: (String) -> Unit,
     onRemove: () -> Unit,
+    onSetPrice: (Money) -> Unit,
+    onResetPrice: () -> Unit,
 ) {
+    var editingPrice by remember { mutableStateOf(false) }
+    if (editingPrice) {
+        PriceEditDialog(
+            item = item,
+            onSet = { editingPrice = false; onSetPrice(it) },
+            onReset = { editingPrice = false; onResetPrice() },
+            onDismiss = { editingPrice = false },
+        )
+    }
     Column {
     Row(
         modifier = Modifier
@@ -480,12 +504,34 @@ fun ItemRow(
     ) {
         Column(Modifier.weight(1f)) {
             Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                item.unitPrice.format() + (item.unit?.let { " / $it" } ?: "") +
-                    (item.lineTotal?.let { "  =  ${it.format()}" } ?: ""),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                modifier = Modifier.clickable { editingPrice = true },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val per = item.unit?.let { " / $it" } ?: ""
+                if (item.discount.isPositive) {
+                    Text(
+                        item.list.format() + per,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textDecoration = TextDecoration.LineThrough,
+                    )
+                }
+                Text(
+                    item.unitPrice.format() + per + (item.lineTotal?.let { "  =  ${it.format()}" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (item.discount.isPositive) {
+                Text(
+                    appString(R.string.price_saved_tag, item.discount.format()),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AppTheme.ledger.payment,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
         TextButton(onClick = { onStep(false) }, modifier = Modifier.width(40.dp)) { Text("−", fontSize = 20.sp) }
         OutlinedTextField(

@@ -80,7 +80,7 @@ fun BillViewScreen(
     val state = viewModel.state
     val shareTitle = appString(R.string.bill_share_title)
 
-    val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+    val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
         if (uri != null) viewModel.saveCopy(context.contentResolver, uri)
     }
 
@@ -99,7 +99,7 @@ fun BillViewScreen(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(ready?.file) {
         if (ready != null && viewModel.consumeAutoShare()) {
-            Share.file(context, ready.file, "application/pdf", shareTitle)
+            Share.file(context, ready.shareFile, ready.shareMime, shareTitle)
         }
     }
 
@@ -132,21 +132,33 @@ fun BillViewScreen(
                 title = if (ready != null) appString(R.string.bill_no, ready.bill.numberLabel) else appString(R.string.billing_title),
                 onBack = onBack,
                 actions = {
-                    if (ready != null && !locked) {
+                    if (ready != null) {
                         IconButton(onClick = { menuOpen = true }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = appString(R.string.cd_more))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            // The format that is not the default is always one tap away.
                             DropdownMenuItem(
-                                text = { Text(appString(R.string.bill_edit)) },
-                                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                                onClick = { menuOpen = false; onEdit(ready.bill.id) },
+                                text = { Text(appString(if (ready.receipt != null) R.string.bill_share_as_pdf else R.string.bill_share_as_receipt)) },
+                                leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    if (ready.receipt != null) Share.file(context, ready.file, "application/pdf", shareTitle)
+                                    else viewModel.makeReceipt { Share.file(context, it, "image/png", shareTitle) }
+                                },
                             )
-                            DropdownMenuItem(
-                                text = { Text(appString(R.string.bill_delete), color = MaterialTheme.colorScheme.error) },
-                                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                                onClick = { menuOpen = false; confirmDelete = true },
-                            )
+                            if (!locked) {
+                                DropdownMenuItem(
+                                    text = { Text(appString(R.string.bill_edit)) },
+                                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                    onClick = { menuOpen = false; onEdit(ready.bill.id) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(appString(R.string.bill_delete), color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                    onClick = { menuOpen = false; confirmDelete = true },
+                                )
+                            }
                         }
                     }
                 },
@@ -162,13 +174,13 @@ fun BillViewScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         OutlinedButton(
-                            onClick = { savePicker.launch(ready.file.name) },
+                            onClick = { savePicker.launch(ready.shareFile.name) },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(52.dp),
                         ) { Text(appString(R.string.bill_save_copy)) }
                         Button(
-                            onClick = { Share.file(context, ready.file, "application/pdf", shareTitle) },
+                            onClick = { Share.file(context, ready.shareFile, ready.shareMime, shareTitle) },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(52.dp),
@@ -206,8 +218,31 @@ fun BillViewScreen(
                             )
                         }
                     }
-                    PdfPages(state.file)
+                    if (state.receipt != null) ReceiptPreview(state.receipt) else PdfPages(state.file)
                 }
+            }
+        }
+    }
+}
+
+/** The slim receipt, shown at a phone-friendly width on a white card. */
+@Composable
+private fun ReceiptPreview(file: File) {
+    val image by produceState<Bitmap?>(initialValue = null, file) {
+        value = withContext(Dispatchers.IO) { android.graphics.BitmapFactory.decodeFile(file.path) }
+    }
+    val bmp = image
+    if (bmp == null) {
+        Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    } else {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Surface(shadowElevation = 3.dp, color = androidx.compose.ui.graphics.Color.White) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier.fillMaxWidth(0.9f),
+                )
             }
         }
     }

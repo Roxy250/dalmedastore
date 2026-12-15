@@ -3,6 +3,10 @@ package com.dalmeda.store.data.bill
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StrikethroughSpan
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
@@ -135,7 +139,7 @@ class BillPdfWriter(private val context: Context) {
         }
 
         private fun layout(
-            text: String,
+            text: CharSequence,
             paint: TextPaint,
             width: Float,
             align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL,
@@ -162,14 +166,24 @@ class BillPdfWriter(private val context: Context) {
             val name = layout(item.name, textPaint, colItemW - 2 * pad)
             val qty = layout(Quantity.display(item.quantityMilli, item.unit), textPaint, colQtyW - 2 * pad, Layout.Alignment.ALIGN_OPPOSITE)
             val rateText = item.unitPrice.format(alwaysShowPaise = false) + (item.unit?.takeIf { it.isNotBlank() }?.let { "/$it" } ?: "")
-            val rate = layout(rateText, textPaint, colRateW - 2 * pad, Layout.Alignment.ALIGN_OPPOSITE)
+            val rate = if (item.discount.isPositive) {
+                // Discounted line: the list price struck through, the price actually charged under it.
+                val listText = item.listPrice.format(alwaysShowPaise = false) + (item.unit?.takeIf { it.isNotBlank() }?.let { "/$it" } ?: "")
+                val both = SpannableStringBuilder(listText + "\n" + rateText)
+                both.setSpan(StrikethroughSpan(), 0, listText.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                both.setSpan(ForegroundColorSpan(grey), 0, listText.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                layout(both, textPaint, colRateW - 2 * pad, Layout.Alignment.ALIGN_OPPOSITE)
+            } else {
+                layout(rateText, textPaint, colRateW - 2 * pad, Layout.Alignment.ALIGN_OPPOSITE)
+            }
             val amount = layout(item.lineTotal.format(), boldPaint, colAmtW - 2 * pad, Layout.Alignment.ALIGN_OPPOSITE)
             val h = maxOf(name.height, qty.height, rate.height, amount.height) + 2 * 6.5f
             Row(name, qty, rate, amount, h)
         }
 
         private val tableHeadH = 26f
-        private val totalsH = 64f
+        private val savings = bill.savings
+        private val totalsH = if (savings.isPositive) 64f + 44f else 64f
 
         private val firstHeader: Header by lazy { buildFirstHeader() }
 
@@ -293,10 +307,23 @@ class BillPdfWriter(private val context: Context) {
         }
 
         private fun drawTotals(canvas: Canvas, top: Float) {
-            val y = top + 14f
+            var y = top + 14f
             val boxW = 250f
             val boxH = 42f
             val left = margin + contentW - boxW
+            if (savings.isPositive) {
+                // Items at list prices, then the discount, then the total below.
+                val l1 = layout("Items total", textPaint, 110f)
+                val a1 = layout(bill.subtotal.format(), textPaint, boxW - 110f - 28f, Layout.Alignment.ALIGN_OPPOSITE)
+                draw(canvas, l1, left + 14f, y)
+                draw(canvas, a1, left + 14f + 110f, y)
+                y += l1.height + 4f
+                val l2 = layout("Discount", tp(10.5f, bold = true, color = accent), 110f)
+                val a2 = layout("-" + savings.format(), tp(10.5f, bold = true, color = accent), boxW - 110f - 28f, Layout.Alignment.ALIGN_OPPOSITE)
+                draw(canvas, l2, left + 14f, y)
+                draw(canvas, a2, left + 14f + 110f, y)
+                y += l2.height + 10f
+            }
             canvas.drawRoundRect(RectF(left, y, margin + contentW, y + boxH), 8f, 8f, fill(accentSoft))
             val label = layout("Total payable", totalLabel, 110f)
             val amount = layout(bill.total.format(alwaysShowPaise = false), totalAmount, boxW - 110f - 28f, Layout.Alignment.ALIGN_OPPOSITE)

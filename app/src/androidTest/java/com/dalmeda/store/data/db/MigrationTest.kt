@@ -92,9 +92,18 @@ class MigrationTest {
     }
 
     @Test
-    fun migrate_1_to_6_in_one_go() {
+    fun migrate_6_to_7_adds_bulk_and_list_price_columns() {
+        helper.createDatabase(TEST_DB, 6).close()
+        val db = helper.runMigrationsAndValidate(TEST_DB, 7, true, Migrations.MIGRATION_6_7)
+        db.query("SELECT bulk_tiers FROM products").use { c -> assertEquals(1, c.columnCount) }
+        db.query("SELECT list_price_paise FROM bill_items").use { c -> assertEquals(1, c.columnCount) }
+        db.query("SELECT list_price_paise FROM ledger_entry_items").use { c -> assertEquals(1, c.columnCount) }
+    }
+
+    @Test
+    fun migrate_1_to_7_in_one_go() {
         helper.createDatabase(TEST_DB, 1).close()
-        helper.runMigrationsAndValidate(TEST_DB, 6, true, *Migrations.ALL).close()
+        helper.runMigrationsAndValidate(TEST_DB, 7, true, *Migrations.ALL).close()
     }
 
     private companion object {

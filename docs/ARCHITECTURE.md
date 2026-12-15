@@ -206,3 +206,21 @@ other table changes. Chosen over a variants table because the shop needs only a 
 
 **ADR-027 — Items typed while billing.** They are saved to the Price List even when it is locked (adding cannot
 change an existing price). An existing name gets the new price as another price, never a duplicate product.
+
+## Decisions added in 0.8.0
+
+**ADR-028 — Discounts are a price, not a separate amount.** A line keeps `list_price` and the price charged
+(`unit_price`). The discount is derived (list − charged, per line, rounded like any line total), so it cannot be
+applied twice and totals still equal Σ line totals. `PriceEngine` is the only place that picks a price.
+
+**ADR-029 — Bulk prices.** `products.bulk_tiers` = "quantity-in-thousandths:paise;…". The tier price replaces the
+whole line (3 kg × ₹48). Tiers apply to the usual price only, not to the other prices. Re-applied whenever the
+quantity changes. A hand-typed price marks the line manual and bulk rules leave it alone. Lines loaded for an
+edit are manual, so editing never silently re-prices an old bill.
+
+**ADR-030 — Receipt image.** `BillReceiptWriter` draws the saved bill on a Canvas at 2× (PNG). No network, no
+recalculation: it prints the stored lines, discounts and payment details. Chosen in Settings → Bill format; the
+other format is always available from the bill's menu.
+
+**ADR-031 — Other prices stay a column.** Raised to 20 values in `products.extra_prices`; a variants table is
+not needed because a variant is only a price.

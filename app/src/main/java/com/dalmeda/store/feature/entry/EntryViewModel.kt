@@ -18,6 +18,8 @@ import com.dalmeda.store.data.ledger.EntryType
 import com.dalmeda.store.data.ledger.LedgerEntry
 import com.dalmeda.store.data.ledger.LedgerRepository
 import com.dalmeda.store.data.ledger.NewEntry
+import com.dalmeda.store.data.ledger.BulkTier
+import com.dalmeda.store.data.ledger.PriceEngine
 import com.dalmeda.store.data.ledger.Quantity
 import com.dalmeda.store.data.product.Category
 import com.dalmeda.store.data.product.Product
@@ -46,17 +48,49 @@ data class DraftItem(
     val unit: String?,
     val unitPrice: Money,
     val quantityText: String,
+    /** Price-list price. Null means the same as [unitPrice] (nothing to compare with). */
+    val listPrice: Money? = null,
+    /** Bulk prices that apply to [listPrice]. Empty for most items. */
+    val tiers: List<BulkTier> = emptyList(),
+    /** True once the price was typed by hand: bulk prices then leave the line alone. */
+    val manual: Boolean = false,
 ) {
     val quantityMilli: Long? get() = Quantity.parseWithUnit(quantityText, unit)
     val lineTotal: Money? get() = quantityMilli?.let { Quantity.lineTotal(unitPrice, it) }
+
+    /** The price-list price this line is compared with. */
+    val list: Money get() = listPrice ?: unitPrice
+
+    /** What the customer saves on this line. */
+    val discount: Money get() = quantityMilli?.let { PriceEngine.discount(list, unitPrice, it) } ?: Money.ZERO
+
+    /** Applies bulk pricing for the current quantity. Lines with a hand-typed price are left alone. */
+    fun repriced(): DraftItem {
+        if (manual) return this
+        val lp = listPrice ?: return this
+        val q = quantityMilli ?: return this
+        val price = PriceEngine.priceFor(lp, tiers, q)
+        return if (price == unitPrice) this else copy(unitPrice = price)
+    }
+
+    /** Charge [price] on this line, whatever the price list or bulk rules say. */
+    fun withManualPrice(price: Money): DraftItem = copy(listPrice = list, unitPrice = price, manual = true)
+
+    /** Back to the price-list price (or the bulk price for the quantity). */
+    fun withListPrice(): DraftItem = copy(manual = false, unitPrice = list).repriced()
 }
 
-/** Adds [item], or adds its quantity to the line for the same product at the same price. */
+/**
+ * Adds [item], or adds its quantity to the line for the same product at the same list price, then re-applies
+ * bulk prices. Lines with a hand-typed price are never merged into.
+ */
 fun List<DraftItem>.plusMerged(item: DraftItem): List<DraftItem> {
-    val existing = item.productId?.let { id -> firstOrNull { it.productId == id && it.unitPrice == item.unitPrice } }
-        ?: return this + item
-    val q = (existing.quantityMilli ?: 0L) + (item.quantityMilli ?: 0L)
-    return map { if (it.key == existing.key) it.copy(quantityText = Quantity.format(minOf(q, Quantity.MAX))) else it }
+    val existing = item.productId?.let { id -> firstOrNull { it.productId == id && !it.manual && it.list == item.list } }
+    val merged = if (existing == null) this + item else {
+        val q = (existing.quantityMilli ?: 0L) + (item.quantityMilli ?: 0L)
+        map { if (it.key == existing.key) it.copy(quantityText = Quantity.format(minOf(q, Quantity.MAX))) else it }
+    }
+    return merged.map { it.repriced() }
 }
 
 /** Quantity already on the list per product (all prices together), for the "Added" tag in the picker. */
@@ -174,7 +208,7 @@ class EntryViewModel(
                 type = entry.type,
                 amountText = if (entry.items.isEmpty()) entry.amount.toPlainString() else "",
                 items = entry.items.map {
-                    DraftItem(UUID.randomUUID().toString(), it.productId, it.name, it.unit, it.unitPrice, Quantity.format(it.quantityMilli))
+                    DraftItem(UUID.randomUUID().toString(), it.productId, it.name, it.unit, it.unitPrice, Quantity.format(it.quantityMilli), listPrice = it.listPrice, manual = true)
                 },
                 note = entry.note.orEmpty(),
                 occurredAt = entry.occurredAt,
@@ -247,7 +281,7 @@ class EntryViewModel(
 
     /** Adds [quantityMilli] of [product] (one by default) at its current price; the same product and price merge into one line. */
     fun addProduct(product: Product, quantityMilli: Long = Quantity.ONE) {
-        val line = DraftItem(UUID.randomUUID().toString(), product.id, product.name, product.unit, product.price, Quantity.format(quantityMilli))
+        val line = DraftItem(UUID.randomUUID().toString(), product.id, product.name, product.unit, product.price, Quantity.format(quantityMilli), listPrice = product.price, tiers = product.bulkTiers)
         state = state.copy(items = state.items.plusMerged(line), itemsError = false, amountError = null)
     }
 
@@ -264,7 +298,7 @@ class EntryViewModel(
 
     fun setQuantityText(key: String, text: String) {
         val filtered = text.filter { it.isDigit() || it == '.' || it.lowercaseChar() in "kgml " }.take(12)
-        state = state.copy(items = state.items.map { if (it.key == key) it.copy(quantityText = filtered) else it }, itemsError = false)
+        state = state.copy(items = state.items.map { if (it.key == key) it.copy(quantityText = filtered).repriced() else it }, itemsError = false)
     }
 
     fun stepQuantity(key: String, up: Boolean) {
@@ -275,10 +309,20 @@ class EntryViewModel(
             val next = if (up) q + step else q - step
             when {
                 next <= 0L -> null // stepping below 1 removes the line
-                else -> item.copy(quantityText = Quantity.format(minOf(next, Quantity.MAX)))
+                else -> item.copy(quantityText = Quantity.format(minOf(next, Quantity.MAX))).repriced()
             }
         }
         state = state.copy(items = items, itemsError = false)
+    }
+
+    /** Charge a hand-typed price on one line of this bill. The price list itself is never touched. */
+    fun setManualPrice(key: String, price: Money) {
+        state = state.copy(items = state.items.map { if (it.key == key) it.withManualPrice(price) else it })
+    }
+
+    /** Back to the price-list (or bulk) price on one line. */
+    fun resetPrice(key: String) {
+        state = state.copy(items = state.items.map { if (it.key == key) it.withListPrice() else it })
     }
 
     fun removeItem(key: String) {
@@ -335,7 +379,7 @@ class EntryViewModel(
             note = s.note.trim().ifEmpty { null },
             occurredAt = s.occurredAt,
             items = if (s.usesItems) s.items.map {
-                EntryItem(it.productId, it.name, it.unit, it.unitPrice, it.quantityMilli!!, it.lineTotal!!)
+                EntryItem(it.productId, it.name, it.unit, it.unitPrice, it.quantityMilli!!, it.lineTotal!!, it.list)
             } else emptyList(),
         )
         state = s.copy(isSaving = true, warnings = emptyList(), saveError = false)

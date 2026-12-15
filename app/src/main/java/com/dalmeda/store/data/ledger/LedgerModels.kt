@@ -33,7 +33,11 @@ data class EntryItem(
     val unitPrice: Money,
     val quantityMilli: Long,      // 1000 = quantity 1; 1500 = 1.5 (kg, L, ...)
     val lineTotal: Money,
-)
+    /** The price-list price at the time. [unitPrice] is what was charged; the difference is the discount. */
+    val listPrice: Money = unitPrice,
+) {
+    val discount: Money get() = PriceEngine.discount(listPrice, unitPrice, quantityMilli)
+}
 
 data class LedgerEntry(
     val id: String,

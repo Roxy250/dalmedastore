@@ -7,6 +7,7 @@ import com.dalmeda.store.data.customer.CustomerSearch
 import com.dalmeda.store.data.db.AppDatabase
 import com.dalmeda.store.data.db.CategoryEntity
 import com.dalmeda.store.data.db.ProductEntity
+import com.dalmeda.store.data.ledger.PriceEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -61,6 +62,7 @@ class ProductRepository(
                     createdAt = now,
                     updatedAt = now,
                     extraPrices = ProductRules.encodePrices(valid.extraPrices),
+                    bulkTiers = PriceEngine.encodeTiers(valid.bulkTiers),
                 )
             )
         } else {
@@ -73,6 +75,7 @@ class ProductRepository(
                     unit = valid.unit,
                     updatedAt = now,
                     extraPrices = ProductRules.encodePrices(valid.extraPrices),
+                    bulkTiers = PriceEngine.encodeTiers(valid.bulkTiers),
                 )
             )
         }
@@ -123,5 +126,5 @@ class ProductRepository(
         }
     }
 
-    private fun ProductEntity.toDomain() = Product(id, categoryId, name, Money(pricePaise), unit, ProductRules.decodePrices(extraPrices))
+    private fun ProductEntity.toDomain() = Product(id, categoryId, name, Money(pricePaise), unit, ProductRules.decodePrices(extraPrices), PriceEngine.decodeTiers(bulkTiers))
 }

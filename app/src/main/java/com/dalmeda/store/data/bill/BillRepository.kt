@@ -81,7 +81,7 @@ class BillRepository(
                     amount = total,
                     note = "Bill No. $label",
                     occurredAt = now,
-                    items = newBill.items.map { EntryItem(it.productId, it.name, it.unit, it.unitPrice, it.quantityMilli, it.lineTotal) },
+                    items = newBill.items.map { EntryItem(it.productId, it.name, it.unit, it.unitPrice, it.quantityMilli, it.lineTotal, it.listPrice) },
                 )
             )
             entryId
@@ -136,7 +136,7 @@ class BillRepository(
                 amount = total,
                 note = "Bill No. $label (edited)",
                 occurredAt = e.createdAt,
-                items = items.map { EntryItem(it.productId, it.name, it.unit, it.unitPrice, it.quantityMilli, it.lineTotal) },
+                items = items.map { EntryItem(it.productId, it.name, it.unit, it.unitPrice, it.quantityMilli, it.lineTotal, it.listPrice) },
             )
             if (ledger.isReversed(ledgerEntryId)) ledger.add(replacement)
             else ledger.correct(ledgerEntryId, replacement, "Bill $label edited")
@@ -167,6 +167,7 @@ class BillRepository(
             unitPricePaise = item.unitPrice.paise,
             quantityMilli = item.quantityMilli,
             lineTotalPaise = item.lineTotal.paise,
+            listPricePaise = item.listPrice.paise,
         )
     }
 
@@ -183,7 +184,10 @@ class BillRepository(
         pdfFileName = e.pdfFile,
         ledgerEntryId = e.ledgerEntryId,
         items = dao.getItems(e.id).map {
-            BillItem(null, it.name, it.unit, Money(it.unitPricePaise), it.quantityMilli, Money(it.lineTotalPaise))
+            BillItem(
+                null, it.name, it.unit, Money(it.unitPricePaise), it.quantityMilli, Money(it.lineTotalPaise),
+                listPrice = Money(if (it.listPricePaise > 0) it.listPricePaise else it.unitPricePaise),
+            )
         },
     )
 }

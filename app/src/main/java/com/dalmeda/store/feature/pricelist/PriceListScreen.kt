@@ -327,19 +327,7 @@ private fun ProductDialog(form: ProductForm, categories: List<Category>, viewMod
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    value = form.extraPrices,
-                    onValueChange = { v -> viewModel.updateForm { it.copy(extraPrices = v.filter { c -> c.isDigit() || c == '.' || c == ',' || c == ' ' }.take(40)) } },
-                    label = { Text(appString(R.string.field_extra_prices)) },
-                    prefix = { Text("₹ ") },
-                    isError = form.errors.extraPrices,
-                    supportingText = {
-                        Text(appString(if (form.errors.extraPrices) R.string.error_extra_prices else R.string.field_extra_prices_help))
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                ExtraPricesEditor(form, viewModel)
                 OutlinedTextField(
                     value = form.unit,
                     onValueChange = { v -> viewModel.updateForm { it.copy(unit = v.take(ProductRules.MAX_UNIT)) } },
@@ -359,6 +347,7 @@ private fun ProductDialog(form: ProductForm, categories: List<Category>, viewMod
                         )
                     }
                 }
+                BulkTiersEditor(form, viewModel)
                 // Category
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(appString(R.string.field_category), modifier = Modifier.weight(1f))

@@ -65,6 +65,8 @@ data class LedgerEntryItemEntity(
     @ColumnInfo(name = "quantity_milli") val quantityMilli: Long,
     @ColumnInfo(name = "line_total_paise") val lineTotalPaise: Long,
     val position: Int,
+    /** Price-list price at the time; 0 on rows made before discounts existed (= same as the price charged). */
+    @ColumnInfo(name = "list_price_paise", defaultValue = "0") val listPricePaise: Long = 0,
 )
 
 @Entity(tableName = "categories", indices = [Index("archived")])
@@ -93,6 +95,8 @@ data class ProductEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     /** Other prices of the same item (e.g. a ₹10 and a ₹35 soap), paise, comma separated. */
     @ColumnInfo(name = "extra_prices", defaultValue = "''") val extraPrices: String = "",
+    /** Bulk prices, "3000:4800;5000:4600" (quantity in thousandths : paise). */
+    @ColumnInfo(name = "bulk_tiers", defaultValue = "''") val bulkTiers: String = "",
 )
 
 // ---- Query results ----------------------------------------------------------------------------

@@ -10,9 +10,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.dalmeda.store.core.settings.AppSettings
+import com.dalmeda.store.core.settings.BillFormat
 import com.dalmeda.store.core.time.TimeProvider
 import com.dalmeda.store.data.bill.Bill
 import com.dalmeda.store.data.bill.BillPdfWriter
+import com.dalmeda.store.data.bill.BillReceiptWriter
 import com.dalmeda.store.data.bill.BillRepository
 import com.dalmeda.store.ui.navigation.BillViewRoute
 import kotlinx.coroutines.CancellationException
@@ -26,7 +28,14 @@ sealed interface BillViewState {
     data object Loading : BillViewState
     data object NotFound : BillViewState
     data object FileProblem : BillViewState
-    data class Ready(val bill: Bill, val file: File) : BillViewState
+    /**
+     * [file] is the A4 PDF. [receipt] is the slim receipt image, made when Settings → Bill format asks for it.
+     * [shareFile] is what the Share and Save buttons send.
+     */
+    data class Ready(val bill: Bill, val file: File, val receipt: File? = null) : BillViewState {
+        val shareFile: File get() = receipt ?: file
+        val shareMime: String get() = if (receipt != null) "image/png" else "application/pdf"
+    }
 }
 
 /** Shows one saved bill: preview, share, save a copy. Re-creates the PDF from the saved bill if the file is missing. */
@@ -34,8 +43,9 @@ class BillViewViewModel(
     handle: SavedStateHandle,
     private val bills: BillRepository,
     private val writer: BillPdfWriter,
+    private val receiptWriter: BillReceiptWriter,
     private val time: TimeProvider,
-    settings: AppSettings,
+    private val settings: AppSettings,
 ) : ViewModel() {
 
     /** While locked, a bill cannot be edited or deleted. */
@@ -68,7 +78,8 @@ class BillViewViewModel(
             state = try {
                 var file = writer.fileFor(bill)
                 if (!file.exists() || file.length() == 0L) file = writer.write(bill, time.zone())
-                BillViewState.Ready(bill, file)
+                val receipt = if (settings.billFormat.value == BillFormat.RECEIPT) receiptWriter.write(bill, time.zone()) else null
+                BillViewState.Ready(bill, file, receipt)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -91,12 +102,27 @@ class BillViewViewModel(
         viewModelScope.launch {
             saveResult = try {
                 withContext(Dispatchers.IO) {
-                    resolver.openOutputStream(target)?.use { out -> ready.file.inputStream().use { it.copyTo(out) } } != null
+                    resolver.openOutputStream(target)?.use { out -> ready.shareFile.inputStream().use { it.copyTo(out) } } != null
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 false
+            }
+        }
+    }
+
+    /** Makes the slim receipt image on demand (for "Share as receipt image" when the bill format is PDF). */
+    fun makeReceipt(onReady: (File) -> Unit) {
+        val ready = state as? BillViewState.Ready ?: return
+        viewModelScope.launch {
+            try {
+                onReady(receiptWriter.write(ready.bill, time.zone()))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                deleteFailed = false
+                saveResult = false
             }
         }
     }

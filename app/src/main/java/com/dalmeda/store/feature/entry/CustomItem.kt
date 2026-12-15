@@ -282,3 +282,50 @@ fun PriceChoiceDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(appString(R.string.action_cancel)) } },
     )
 }
+
+/** Change the price of one line on this bill only. Shows the price-list price and can go back to it. */
+@Composable
+fun PriceEditDialog(
+    item: DraftItem,
+    onSet: (Money) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(item.unitPrice.toPlainString()) }
+    var error by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(appString(R.string.price_edit_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(item.name, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    appString(R.string.price_edit_original, item.list.format() + (item.unit?.let { " / $it" } ?: "")),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.filter { c -> c.isDigit() || c == '.' }.take(10); error = false },
+                    label = { Text(appString(R.string.price_edit_label)) },
+                    prefix = { Text("₹") },
+                    isError = error,
+                    supportingText = { if (error) Text(appString(R.string.error_amount_invalid)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (item.manual || item.unitPrice != item.list) {
+                    TextButton(onClick = onReset) { Text(appString(R.string.price_reset)) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val m = Money.parse(text)
+                if (m == null || !m.isPositive) error = true else onSet(m)
+            }) { Text(appString(R.string.action_done)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(appString(R.string.action_cancel)) } },
+    )
+}

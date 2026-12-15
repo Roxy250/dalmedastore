@@ -6,6 +6,7 @@ import com.dalmeda.store.core.settings.AppSettings
 import com.dalmeda.store.core.time.SystemTimeProvider
 import com.dalmeda.store.core.time.TimeProvider
 import com.dalmeda.store.data.bill.BillPdfWriter
+import com.dalmeda.store.data.bill.BillReceiptWriter
 import com.dalmeda.store.data.bill.BillRepository
 import com.dalmeda.store.data.backup.BackupManager
 import com.dalmeda.store.data.bill.ShopFiles
@@ -56,6 +57,7 @@ class AppContainer(context: Context) {
     }
 
     val billPdfWriter: BillPdfWriter by lazy { BillPdfWriter(appContext) }
+    val billReceiptWriter: BillReceiptWriter by lazy { BillReceiptWriter(appContext) }
     val shopFiles: ShopFiles by lazy { ShopFiles(appContext) }
     val backupManager: BackupManager by lazy { BackupManager(appContext, database, appSettings, timeProvider) }
 

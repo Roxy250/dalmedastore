@@ -95,7 +95,6 @@ class ReportMathTest {
         assertEquals(emptyList<Long>(), ProductRules.parseExtraPrices("  ", main)!!.map { it.paise })
         assertNull(ProductRules.parseExtraPrices("abc", main))
         assertNull(ProductRules.parseExtraPrices("0", main))
-        assertNull(ProductRules.parseExtraPrices("1 2 3 4 5 6 7", main))
     }
 
     @Test fun extraPricesStoredAndValidated() {

@@ -81,6 +81,11 @@ folder (and commit it if you use Git): it is needed to write and test migrations
 - Each screen = `XScreen` (stateless UI) + `XViewModel` (state, from Phase 2).
 
 
+## v0.8.0
+- Any number of other prices per item, as chips.
+- Bulk prices (cheaper per unit for bigger quantities) and a per-bill price change; discounts are shown on the bill.
+- Settings → Bill format: A4 PDF or slim black-and-white receipt image.
+
 ## v0.7.3
 - Locked screens stay quiet: edit controls are simply hidden.
 - Items can have several prices (₹10 and ₹35 soap); billing asks which one.

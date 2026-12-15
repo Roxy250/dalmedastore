@@ -1,5 +1,7 @@
 package com.dalmeda.store.feature.billing
 
+import com.dalmeda.store.ui.theme.AppTheme
+import com.dalmeda.store.core.money.Money
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -224,12 +226,23 @@ private fun BillForm(
                             onStep = { up -> viewModel.stepQuantity(item.key, up) },
                             onQuantityChange = { viewModel.setQuantityText(item.key, it) },
                             onRemove = { viewModel.removeItem(item.key) },
+                            onSetPrice = { viewModel.setManualPrice(item.key, it) },
+                            onResetPrice = { viewModel.resetPrice(item.key) },
                         )
                     }
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Text(appString(R.string.entry_items_total), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         Text(state.total.format(), style = AmountTextStyle.copy(fontSize = 22.sp))
+                    }
+                    val saved = Money.sum(state.items.map { it.discount })
+                    if (saved.isPositive) {
+                        Text(
+                            appString(R.string.bill_you_saved, saved.format()),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = AppTheme.ledger.payment,
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                        )
                     }
                 }
             }
