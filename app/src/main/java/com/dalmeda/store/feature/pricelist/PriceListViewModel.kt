@@ -5,12 +5,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dalmeda.store.core.settings.AppSettings
 import com.dalmeda.store.data.product.Category
 import com.dalmeda.store.data.product.CategorySaveResult
 import com.dalmeda.store.data.product.Product
 import com.dalmeda.store.data.product.ProductErrors
 import com.dalmeda.store.data.product.ProductInput
 import com.dalmeda.store.data.product.ProductRepository
+import com.dalmeda.store.data.product.ProductRules
 import com.dalmeda.store.data.product.ProductSaveResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,6 +32,7 @@ data class ProductForm(
     val name: String = "",
     val price: String = "",
     val unit: String = "",
+    val extraPrices: String = "",
     val categoryId: String? = null,
     val errors: ProductErrors = ProductErrors(),
     val isSaving: Boolean = false,
@@ -36,7 +40,16 @@ data class ProductForm(
 
 enum class CategoryError { INVALID, DUPLICATE }
 
-class PriceListViewModel(private val repository: ProductRepository) : ViewModel() {
+class PriceListViewModel(
+    private val repository: ProductRepository,
+    private val settings: AppSettings,
+) : ViewModel() {
+
+    /** While locked, nothing in the list can be added, changed or removed. */
+    val locked: StateFlow<Boolean> = settings.priceListLocked
+
+    fun setLocked(value: Boolean) = settings.setPriceListLocked(value)
+
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -82,6 +95,7 @@ class PriceListViewModel(private val repository: ProductRepository) : ViewModel(
             name = product.name,
             price = product.price.toPlainString(),
             unit = product.unit.orEmpty(),
+            extraPrices = product.extraPrices.joinToString(", ") { it.toPlainString() },
             categoryId = product.categoryId,
         )
     }
@@ -94,6 +108,7 @@ class PriceListViewModel(private val repository: ProductRepository) : ViewModel(
     private fun clearChangedErrors(old: ProductForm, new: ProductForm): ProductErrors = ProductErrors(
         name = if (old.name != new.name) null else new.errors.name,
         price = if (old.price != new.price) null else new.errors.price,
+        extraPrices = if (old.extraPrices != new.extraPrices) false else new.errors.extraPrices,
     )
 
     fun cancelForm() {
@@ -106,8 +121,8 @@ class PriceListViewModel(private val repository: ProductRepository) : ViewModel(
         form = f.copy(isSaving = true)
         viewModelScope.launch {
             try {
-                when (val r = repository.saveProduct(f.id, ProductInput(f.name, f.price, f.unit, f.categoryId))) {
-                    ProductSaveResult.Saved -> form = null
+                when (val r = repository.saveProduct(f.id, ProductInput(f.name, f.price, f.unit, f.categoryId, f.extraPrices))) {
+                    is ProductSaveResult.Saved -> form = null
                     is ProductSaveResult.Invalid -> form = f.copy(errors = r.errors, isSaving = false)
                 }
             } catch (e: CancellationException) {
@@ -125,6 +140,29 @@ class PriceListViewModel(private val repository: ProductRepository) : ViewModel(
     }
 
     // ---- Categories ----
+
+    /** "Add" in the product form's category menu: creates the category and selects it for the product being edited. */
+    fun addCategoryAndSelect(name: String, onDone: () -> Unit) {
+        categoryError = null
+        viewModelScope.launch {
+            try {
+                when (repository.addCategory(name)) {
+                    CategorySaveResult.Saved -> {
+                        val clean = ProductRules.cleanCategoryName(name)
+                        val created = repository.observeCategories().first().firstOrNull { it.name == clean }
+                        if (created != null) updateForm { it.copy(categoryId = created.id) }
+                        onDone()
+                    }
+                    CategorySaveResult.InvalidName -> categoryError = CategoryError.INVALID
+                    CategorySaveResult.Duplicate -> categoryError = CategoryError.DUPLICATE
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                actionFailed = true
+            }
+        }
+    }
 
     fun addCategory(name: String, onDone: () -> Unit) = saveCategory(onDone) { repository.addCategory(name) }
 

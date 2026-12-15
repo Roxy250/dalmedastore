@@ -88,4 +88,23 @@ class ReportMathTest {
         assertNull(ProductRules.cleanCategoryName("  "))
         assertNull(ProductRules.cleanCategoryName("x".repeat(31)))
     }
+
+    @Test fun extraPricesParsedSortedAndDeduplicated() {
+        val main = com.dalmeda.store.core.money.Money.ofRupees(10)
+        assertEquals(listOf(3500L, 5000L), ProductRules.parseExtraPrices("50, 35 35 10", main)!!.map { it.paise })
+        assertEquals(emptyList<Long>(), ProductRules.parseExtraPrices("  ", main)!!.map { it.paise })
+        assertNull(ProductRules.parseExtraPrices("abc", main))
+        assertNull(ProductRules.parseExtraPrices("0", main))
+        assertNull(ProductRules.parseExtraPrices("1 2 3 4 5 6 7", main))
+    }
+
+    @Test fun extraPricesStoredAndValidated() {
+        val ok = ProductRules.validate(ProductInput("Lux soap", "10", "pc", null, "35")).first!!
+        assertEquals(listOf(10_00L, 35_00L), ok.copy().let { listOf(it.price.paise) + it.extraPrices.map { m -> m.paise } })
+        val stored = ProductRules.encodePrices(ok.extraPrices)
+        assertEquals("3500", stored)
+        assertEquals(listOf(3500L), ProductRules.decodePrices(stored).map { it.paise })
+        assertEquals(emptyList<Long>(), ProductRules.decodePrices("").map { it.paise })
+        assertEquals(true, ProductRules.validate(ProductInput("Lux soap", "10", "pc", null, "x")).second.extraPrices)
+    }
 }

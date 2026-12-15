@@ -105,4 +105,13 @@ class CustomerRulesTest {
         assertEquals("9876543210", CustomerSearch.phoneDigits("98765 43210"))
         assertTrue(CustomerSearch.phoneDigits("ravi 2").isEmpty())
     }
+
+    @Test fun phone_typing_keeps_exactly_ten_digits() {
+        assertEquals("9876543210", PhoneNumber.typing("98765 43210"))
+        assertEquals("9876543210", PhoneNumber.typing("+91 98765-43210"))
+        assertEquals("9876543210", PhoneNumber.typing("09876543210"))
+        assertEquals("9876543210", PhoneNumber.typing("98765432109999"))
+        assertEquals("98765", PhoneNumber.typing("98abc765"))
+        assertEquals("", PhoneNumber.typing("abc"))
+    }
 }

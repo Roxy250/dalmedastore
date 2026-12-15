@@ -22,6 +22,19 @@ object PhoneNumber {
         return if (digits.length == 10 && digits[0] in '6'..'9') digits else null
     }
 
+    const val LENGTH = 10
+
+    /**
+     * What the phone field keeps while typing: digits only, at most 10.
+     * A pasted "+91 98765 43210" or "098765 43210" has its prefix dropped first.
+     */
+    fun typing(input: String): String {
+        var digits = input.filter { it in '0'..'9' }
+        if (digits.length == 12 && digits.startsWith("91")) digits = digits.drop(2)
+        else if (digits.length == 11 && digits.startsWith("0")) digits = digits.drop(1)
+        return digits.take(LENGTH)
+    }
+
     /** "9876543210" -> "98765 43210" */
     fun display(normalized: String): String =
         if (normalized.length == 10) "${normalized.take(5)} ${normalized.drop(5)}" else normalized

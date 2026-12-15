@@ -4,4 +4,6 @@
 <paths>
     <cache-path name="photo_staging" path="photo_staging/" />
     <cache-path name="statements" path="statements/" />
+    <!-- bills: saved bill PDFs, shared only when the user taps Share -->
+    <files-path name="bills" path="bills/" />
 </paths>

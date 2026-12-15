@@ -26,7 +26,7 @@
     <string name="customer_edit_title">Edit customer</string>
     <string name="field_name">Full name *</string>
     <string name="field_phone">Mobile number</string>
-    <string name="field_phone_help">Optional · 10-digit mobile</string>
+    <string name="field_phone_help">Optional · exactly 10 digits</string>
     <string name="field_address">Address</string>
     <string name="field_notes">Notes</string>
     <string name="error_name_required">Enter the customer’s name</string>
@@ -219,11 +219,121 @@
 
     <!-- Language & Aadhaar -->
     <string name="settings_section_language">Language</string>
-    <string name="settings_language_help">Only the credit and payment words change to Kannada. Names, numbers and the rest stay in English.</string>
+    <string name="settings_language_help">Menus and buttons change language. Product names, customer details and prices always stay exactly as saved.</string>
     <string name="field_aadhaar">Aadhaar number</string>
     <string name="field_aadhaar_help">Optional · 12 digits</string>
     <string name="error_aadhaar_invalid">Aadhaar must be exactly 12 digits</string>
     <string name="aadhaar_label">Aadhaar: %1$s</string>
     <string name="aadhaar_show">Show</string>
     <string name="aadhaar_hide">Hide</string>
+
+    <!-- v0.7 Billing -->
+    <string name="nav_billing">Billing</string>
+    <string name="billing_title">Billing</string>
+    <string name="bill_new">New bill</string>
+    <string name="bills_search_hint">Search by customer or bill number</string>
+    <string name="bills_empty_title">No bills yet</string>
+    <string name="bills_empty_body">Tap New bill to make one and share it as a PDF.</string>
+    <string name="bills_none_found">No bills match your search.</string>
+    <string name="bill_no">Bill No. %1$s</string>
+    <string name="bill_added_to_credit">On credit</string>
+    <string name="bill_qty_tip">Tip: type 500g, 250ml or 1.5kg. It is converted to the product\'s unit.</string>
+    <string name="bill_error_no_items">Add at least one product</string>
+    <string name="bill_add_to_credit">Add this bill to %1$s\'s credit</string>
+    <string name="bill_add_to_credit_on">%1$s will be added to their balance</string>
+    <string name="bill_add_to_credit_off">Bill only. The balance will not change</string>
+    <string name="bill_generate_share">Generate &amp; Share PDF</string>
+    <string name="bill_save_error">Could not save the bill. Nothing was changed. Please try again.</string>
+    <string name="bill_share_title">Bill</string>
+    <string name="bill_save_copy">Save a copy</string>
+    <string name="bill_share">Share</string>
+    <string name="bill_saved_toast">PDF saved</string>
+    <string name="bill_save_failed">Could not save the PDF</string>
+    <string name="bill_not_found">This bill was not found.</string>
+    <string name="bill_file_problem">The PDF could not be created. Please try again.</string>
+    <string name="bill_info_added">%1$s was added to %2$s\'s balance</string>
+
+    <!-- v0.7 Shop details -->
+    <string name="settings_section_shop">Shop / Business Details</string>
+    <string name="shop_help">Printed at the top of every new bill. Old bills keep the details they were made with.</string>
+    <string name="shop_mobile_line">Mobile: %1$s</string>
+    <string name="field_shop_name">Shop name</string>
+    <string name="field_shop_address">Address</string>
+    <string name="field_shop_address2">Address line 2 (optional)</string>
+    <string name="field_shop_email">Email (optional)</string>
+    <string name="error_shop_name_required">Enter the shop name</string>
+    <string name="error_email_invalid">Enter a valid email address</string>
+
+    <!-- v0.7.1 Billing polish, quantities, custom items -->
+    <string name="bill_discard_title">Discard this bill?</string>
+    <string name="bill_discard_body">The items you added will be lost.</string>
+    <string name="bill_discard_confirm">Discard</string>
+    <string name="bill_keep_editing">Keep editing</string>
+    <string name="bill_items_header">Items (%1$d)</string>
+    <string name="bill_empty_items">No items yet. Tap below to add products.</string>
+    <string name="picker_add_custom">Not in the list? Add an item</string>
+    <string name="picker_add_custom_named">Add “%1$s” as a new item</string>
+    <string name="custom_item_title">Add an item not in the list</string>
+    <string name="custom_item_price">Price</string>
+    <string name="custom_item_unit">Unit (optional)</string>
+    <string name="custom_item_quantity">Quantity</string>
+    <string name="custom_item_save">Also save to the Price List</string>
+    <string name="custom_item_add">Add</string>
+    <string name="custom_item_duplicate">Already in the Price List. Pick it from the list instead.</string>
+    <string name="quantity_dialog_title">How much?</string>
+    <string name="quantity_dialog_custom">Or type, e.g. 750g or 0.5 %1$s</string>
+
+    <!-- v0.7.2 payment details, locks, bill edit/delete, categories, backup -->
+    <string name="shop_payment_title">Payment details (printed at the bottom of bills)</string>
+    <string name="shop_qr_choose">Choose UPI QR picture</string>
+    <string name="shop_qr_change">Change QR picture</string>
+    <string name="shop_qr_added">UPI QR added</string>
+    <string name="shop_qr_failed">Could not use that picture. Try another.</string>
+    <string name="shop_upi_line">UPI: %1$s</string>
+    <string name="field_shop_upi">UPI ID (optional)</string>
+    <string name="field_shop_upi_help">e.g. dalmeda@upi. Shown under the QR</string>
+    <string name="error_upi_invalid">Enter a UPI ID like name@bank</string>
+    <string name="field_shop_pay_note">Note under the QR (optional)</string>
+    <string name="field_shop_pay_note_help">e.g. Scan to pay with any UPI app</string>
+    <string name="lock_list_lock">Lock list</string>
+    <string name="lock_list_unlock">Unlock list</string>
+    <string name="lock_list_unlock_title">Unlock the Price List?</string>
+    <string name="lock_list_unlock_body">You will be able to add, change and remove products and prices.</string>
+    <string name="category_add_new">Add new category</string>
+    <string name="bill_edit_title">Edit bill %1$s</string>
+    <string name="bill_save_changes">Save changes &amp; share PDF</string>
+    <string name="bill_edit_note_credit">This bill is on the customer\'s credit. Saving corrects that entry in their ledger, and the old one stays visible as reversed.</string>
+    <string name="bill_edit_note_plain">This bill was not added to credit, so the customer\'s balance will not change.</string>
+    <string name="bill_edit">Edit bill</string>
+    <string name="bill_delete">Delete bill</string>
+    <string name="bill_delete_title">Delete bill %1$s?</string>
+    <string name="bill_delete_body_credit">The bill is removed from the list and its credit is reversed in the customer\'s ledger. The ledger keeps a record of this.</string>
+    <string name="bill_delete_body_plain">The bill is removed from the list. The customer\'s balance does not change.</string>
+    <string name="bill_delete_confirm">Delete</string>
+    <string name="bills_lock">Lock bills</string>
+    <string name="bills_unlock">Unlock bills</string>
+    <string name="bills_unlock_title">Unlock bills?</string>
+    <string name="bills_unlock_body">You will be able to edit and delete bills.</string>
+    <string name="bill_edited_tag">Edited</string>
+    <string name="settings_section_backup">Backup &amp; restore</string>
+    <string name="backup_help">Save all your data (customers, ledger, bills, prices, photos) as one file. When the file picker opens, choose Google Drive to keep it safe online, or any other place. To move to a new phone, restore that file there.</string>
+    <string name="backup_never">No backup yet. Please make one.</string>
+    <string name="backup_last">Last backup: %1$s</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_restore">Restore from a backup file</string>
+    <string name="backup_privacy">The file contains customer details. Keep it private.</string>
+    <string name="backup_done">Backup saved.</string>
+    <string name="backup_failed">The backup could not be saved. Please try again.</string>
+    <string name="restore_confirm_title">Restore this backup?</string>
+    <string name="restore_confirm_body">Everything on this phone is replaced by what is in the backup file. A safety copy of the current data is kept on this phone first.</string>
+    <string name="restore_confirm_go">Replace my data</string>
+    <string name="restore_done">Restored: %1$d customers, %2$d ledger entries, %3$d bills, %4$d products.</string>
+    <string name="restore_not_backup">That file is not a D Almeda Store backup.</string>
+    <string name="restore_newer">This backup was made by a newer version of the app. Please update the app first.</string>
+    <string name="restore_failed">The backup could not be restored. Your current data was not changed.</string>
+    <string name="field_extra_prices">Other prices (optional)</string>
+    <string name="field_extra_prices_help">Same item at other prices, e.g. 10, 35</string>
+    <string name="error_extra_prices">Type prices like 10, 35 (up to 6)</string>
+    <string name="product_more_prices">+%1$d more</string>
+    <string name="price_dialog_title">Which price?</string>
 </resources>

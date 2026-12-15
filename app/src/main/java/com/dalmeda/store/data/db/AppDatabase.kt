@@ -16,6 +16,8 @@ import androidx.room.RoomDatabase
  *   1 — customers (Phase 2)
  *   2 — ledger_entries, ledger_entry_items, categories, products (Phases 3-4)
  *   3 — customers.aadhaar (optional)
+ *   4 — bills, bill_items (Billing tab)
+ *   5 — bills: updated_at, deleted_at, pay_upi, pay_note, pay_qr_file
  */
 @Database(
     entities = [
@@ -24,8 +26,10 @@ import androidx.room.RoomDatabase
         LedgerEntryItemEntity::class,
         CategoryEntity::class,
         ProductEntity::class,
+        BillEntity::class,
+        BillItemEntity::class,
     ],
-    version = 3,
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -33,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun customerDao(): CustomerDao
     abstract fun ledgerDao(): LedgerDao
     abstract fun productDao(): ProductDao
+    abstract fun billDao(): BillDao
 
     companion object {
         const val NAME = "dalmeda_store.db"

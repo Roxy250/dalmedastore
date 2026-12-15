@@ -54,18 +54,14 @@ class PhotoStore(private val context: Context) {
             val decoded = resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, opts) }
                 ?: return@runCatching null
 
-            val rotation = resolver.openInputStream(source)?.use { stream ->
-                when (ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                    else -> 0f
-                }
-            } ?: 0f
+            val orientation = resolver.openInputStream(source)?.use { stream ->
+                ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            } ?: ExifInterface.ORIENTATION_NORMAL
 
             val scaled = scaleDown(decoded, MAX_SIDE_PX)
-            val upright = if (rotation != 0f) {
-                Bitmap.createBitmap(scaled, 0, 0, scaled.width, scaled.height, Matrix().apply { postRotate(rotation) }, true)
+            val matrix = orientationMatrix(orientation)
+            val upright = if (matrix != null) {
+                Bitmap.createBitmap(scaled, 0, 0, scaled.width, scaled.height, matrix, true)
             } else scaled
 
             val out = File(stagingDir, "staged_${UUID.randomUUID()}.jpg")
@@ -111,6 +107,22 @@ class PhotoStore(private val context: Context) {
             val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxSidePx) }
             BitmapFactory.decodeFile(file.path, opts)?.asImageBitmap()
         }.getOrNull()?.also { thumbCache.put(key, it) }
+    }
+
+    /** Turns an EXIF orientation into the matrix that makes the picture upright (all 8 cases, including mirrored). */
+    private fun orientationMatrix(orientation: Int): Matrix? {
+        val m = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+            else -> return null
+        }
+        return m
     }
 
     private fun sampleSize(w: Int, h: Int, target: Int): Int {

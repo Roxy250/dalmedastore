@@ -1,5 +1,6 @@
 package com.dalmeda.store.ui.components
 
+import com.dalmeda.store.ui.i18n.appString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -7,7 +8,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.dalmeda.store.R
@@ -49,13 +49,13 @@ fun BalanceLabel(balance: Money, modifier: Modifier = Modifier) {
     val ledger = AppTheme.ledger
     val (text, fg, bg) = when {
         balance.isPositive -> Triple(
-            "${stringResource(R.string.label_outstanding)} ${balance.format()}", ledger.credit, ledger.creditContainer,
+            "${appString(R.string.label_outstanding)} ${balance.format()}", ledger.credit, ledger.creditContainer,
         )
         balance.isNegative -> Triple(
-            "${stringResource(R.string.label_advance)} ${balance.abs().format()}", ledger.payment, ledger.paymentContainer,
+            "${appString(R.string.label_advance)} ${balance.abs().format()}", ledger.payment, ledger.paymentContainer,
         )
         else -> Triple(
-            stringResource(R.string.label_settled),
+            appString(R.string.label_settled),
             MaterialTheme.colorScheme.onSurfaceVariant,
             MaterialTheme.colorScheme.surfaceVariant,
         )

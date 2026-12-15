@@ -1,5 +1,6 @@
 package com.dalmeda.store.feature.customer
 
+import com.dalmeda.store.ui.i18n.appString
 import android.content.ActivityNotFoundException
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -40,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.AnnotatedString
@@ -93,7 +93,7 @@ fun AddEditCustomerScreen(
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) viewModel.onPhotoPicked(uri)
     }
-    val cameraUnavailable = stringResource(R.string.camera_unavailable)
+    val cameraUnavailable = appString(R.string.camera_unavailable)
     val takePhoto: () -> Unit = {
         try {
             cameraLauncher.launch(viewModel.prepareCapture())
@@ -106,11 +106,11 @@ fun AddEditCustomerScreen(
     Scaffold(
         topBar = {
             AppTopBar(
-                title = stringResource(if (state.isEdit) R.string.customer_edit_title else R.string.customer_new_title),
+                title = appString(if (state.isEdit) R.string.customer_edit_title else R.string.customer_new_title),
                 onBack = tryExit,
                 actions = {
                     TextButton(onClick = { viewModel.save() }, enabled = !state.isSaving && !state.isLoading) {
-                        Text(stringResource(R.string.action_save))
+                        Text(appString(R.string.action_save))
                     }
                 },
             )
@@ -119,8 +119,8 @@ fun AddEditCustomerScreen(
         when {
             state.notFound -> EmptyState(
                 icon = Icons.Filled.Person,
-                title = stringResource(R.string.customer_not_found),
-                body = stringResource(R.string.customer_not_found_body),
+                title = appString(R.string.customer_not_found),
+                body = appString(R.string.customer_not_found_body),
                 modifier = Modifier.padding(padding),
             )
             state.isLoading -> Unit
@@ -155,7 +155,7 @@ fun AddEditCustomerScreen(
     if (state.saveError) {
         AlertDialog(
             onDismissRequest = viewModel::dismissSaveError,
-            text = { Text(stringResource(R.string.error_save_failed)) },
+            text = { Text(appString(R.string.error_save_failed)) },
             confirmButton = { TextButton(onClick = viewModel::dismissSaveError) { Text("OK") } },
         )
     }
@@ -163,7 +163,7 @@ fun AddEditCustomerScreen(
     if (state.photoError) {
         AlertDialog(
             onDismissRequest = viewModel::dismissPhotoError,
-            text = { Text(stringResource(R.string.photo_error)) },
+            text = { Text(appString(R.string.photo_error)) },
             confirmButton = { TextButton(onClick = viewModel::dismissPhotoError) { Text("OK") } },
         )
     }
@@ -171,17 +171,17 @@ fun AddEditCustomerScreen(
     if (showDiscard) {
         AlertDialog(
             onDismissRequest = { showDiscard = false },
-            title = { Text(stringResource(R.string.discard_title)) },
-            text = { Text(stringResource(R.string.discard_body)) },
+            title = { Text(appString(R.string.discard_title)) },
+            text = { Text(appString(R.string.discard_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     showDiscard = false
                     viewModel.discard()
                     onBack()
-                }) { Text(stringResource(R.string.discard_confirm)) }
+                }) { Text(appString(R.string.discard_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDiscard = false }) { Text(stringResource(R.string.discard_keep)) }
+                TextButton(onClick = { showDiscard = false }) { Text(appString(R.string.discard_keep)) }
             },
         )
     }
@@ -208,7 +208,7 @@ private fun CustomerForm(
         OutlinedTextField(
             value = state.name,
             onValueChange = viewModel::onNameChange,
-            label = { Text(stringResource(R.string.field_name)) },
+            label = { Text(appString(R.string.field_name)) },
             isError = state.errors.name != null,
             supportingText = { state.errors.name?.let { Text(nameErrorText(it)) } },
             singleLine = true,
@@ -218,12 +218,12 @@ private fun CustomerForm(
         OutlinedTextField(
             value = state.phone,
             onValueChange = viewModel::onPhoneChange,
-            label = { Text(stringResource(R.string.field_phone)) },
+            label = { Text(appString(R.string.field_phone)) },
             isError = state.errors.phone != null,
             supportingText = {
                 Text(
-                    if (state.errors.phone == PhoneError.INVALID) stringResource(R.string.error_phone_invalid)
-                    else stringResource(R.string.field_phone_help)
+                    if (state.errors.phone == PhoneError.INVALID) appString(R.string.error_phone_invalid)
+                    else appString(R.string.field_phone_help)
                 )
             },
             singleLine = true,
@@ -235,12 +235,12 @@ private fun CustomerForm(
         OutlinedTextField(
             value = state.aadhaar,
             onValueChange = viewModel::onAadhaarChange,
-            label = { Text(stringResource(R.string.field_aadhaar)) },
+            label = { Text(appString(R.string.field_aadhaar)) },
             isError = state.errors.aadhaar != null || aadhaarIncomplete,
             supportingText = {
                 Text(
-                    if (state.errors.aadhaar != null || aadhaarIncomplete) stringResource(R.string.error_aadhaar_invalid)
-                    else stringResource(R.string.field_aadhaar_help)
+                    if (state.errors.aadhaar != null || aadhaarIncomplete) appString(R.string.error_aadhaar_invalid)
+                    else appString(R.string.field_aadhaar_help)
                 )
             },
             visualTransformation = AadhaarVisualTransformation,
@@ -253,7 +253,7 @@ private fun CustomerForm(
         OutlinedTextField(
             value = state.address,
             onValueChange = viewModel::onAddressChange,
-            label = { Text(stringResource(R.string.field_address)) },
+            label = { Text(appString(R.string.field_address)) },
             maxLines = 3,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
@@ -261,7 +261,7 @@ private fun CustomerForm(
         OutlinedTextField(
             value = state.notes,
             onValueChange = viewModel::onNotesChange,
-            label = { Text(stringResource(R.string.field_notes)) },
+            label = { Text(appString(R.string.field_notes)) },
             minLines = 2,
             maxLines = 4,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -283,7 +283,7 @@ private fun CustomerForm(
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
             } else {
-                Text(stringResource(R.string.action_save))
+                Text(appString(R.string.action_save))
             }
         }
     }
@@ -313,15 +313,15 @@ private fun PhotoSection(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onTakePhoto, enabled = !state.isProcessingPhoto) {
-                    Text(stringResource(R.string.photo_take))
+                    Text(appString(R.string.photo_take))
                 }
                 OutlinedButton(onClick = onChoosePhoto, enabled = !state.isProcessingPhoto) {
-                    Text(stringResource(R.string.photo_choose))
+                    Text(appString(R.string.photo_choose))
                 }
             }
             if (state.photo != PhotoState.None) {
                 TextButton(onClick = onRemove, enabled = !state.isProcessingPhoto) {
-                    Text(stringResource(R.string.photo_remove))
+                    Text(appString(R.string.photo_remove))
                 }
             }
         }
@@ -330,9 +330,9 @@ private fun PhotoSection(
 
 @Composable
 private fun nameErrorText(error: NameError): String = when (error) {
-    NameError.REQUIRED -> stringResource(R.string.error_name_required)
-    NameError.TOO_SHORT -> stringResource(R.string.error_name_short)
-    NameError.TOO_LONG -> stringResource(R.string.error_name_long, CustomerName.MAX_LENGTH)
+    NameError.REQUIRED -> appString(R.string.error_name_required)
+    NameError.TOO_SHORT -> appString(R.string.error_name_short)
+    NameError.TOO_LONG -> appString(R.string.error_name_long, CustomerName.MAX_LENGTH)
 }
 
 @Composable
@@ -349,10 +349,10 @@ private fun DuplicateDialog(
     val enteredNormalized = CustomerName.normalize(enteredName)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dup_title)) },
+        title = { Text(appString(R.string.dup_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.dup_body))
+                Text(appString(R.string.dup_body))
                 duplicates.take(5).forEachIndexed { i, c ->
                     if (i > 0) HorizontalDivider()
                     Row(
@@ -364,8 +364,8 @@ private fun DuplicateDialog(
                         Column(Modifier.weight(1f)) {
                             Text(c.name, style = MaterialTheme.typography.bodyLarge)
                             val reason = when {
-                                enteredDigits != null && c.phone == enteredDigits -> stringResource(R.string.dup_same_phone)
-                                CustomerName.normalize(c.name) == enteredNormalized -> stringResource(R.string.dup_same_name)
+                                enteredDigits != null && c.phone == enteredDigits -> appString(R.string.dup_same_phone)
+                                CustomerName.normalize(c.name) == enteredNormalized -> appString(R.string.dup_same_name)
                                 else -> null
                             }
                             Text(
@@ -374,18 +374,18 @@ private fun DuplicateDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { onOpen(c.id) }) { Text(stringResource(R.string.dup_open)) }
+                        TextButton(onClick = { onOpen(c.id) }) { Text(appString(R.string.dup_open)) }
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onSaveAnyway) {
-                Text(stringResource(if (isEdit) R.string.dup_save_anyway else R.string.dup_save_new))
+                Text(appString(if (isEdit) R.string.dup_save_anyway else R.string.dup_save_new))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onDismiss) { Text(appString(R.string.action_cancel)) }
         },
     )
 }

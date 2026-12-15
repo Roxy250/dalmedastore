@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 sealed interface ProductSaveResult {
-    data object Saved : ProductSaveResult
+    /** [id] is the saved product, so a bill line can point at it. */
+    data class Saved(val id: String) : ProductSaveResult
     data class Invalid(val errors: ProductErrors) : ProductSaveResult
 }
 
@@ -46,10 +47,11 @@ class ProductRepository(
         }
         val now = time.nowMillis()
         val existing = id?.let { dao.getProduct(it) }
+        val savedId = id ?: UUID.randomUUID().toString()
         if (existing == null) {
             dao.insertProduct(
                 ProductEntity(
-                    id = id ?: UUID.randomUUID().toString(),
+                    id = savedId,
                     categoryId = valid.categoryId,
                     name = valid.name,
                     nameNormalized = valid.nameNormalized,
@@ -58,6 +60,7 @@ class ProductRepository(
                     archived = false,
                     createdAt = now,
                     updatedAt = now,
+                    extraPrices = ProductRules.encodePrices(valid.extraPrices),
                 )
             )
         } else {
@@ -69,10 +72,28 @@ class ProductRepository(
                     pricePaise = valid.price.paise,
                     unit = valid.unit,
                     updatedAt = now,
+                    extraPrices = ProductRules.encodePrices(valid.extraPrices),
                 )
             )
         }
-        return ProductSaveResult.Saved
+        return ProductSaveResult.Saved(savedId)
+    }
+
+    /**
+     * For an item typed while billing. A new name becomes a new product. A name that is already in the list is
+     * not refused: a different price is added to that product as another price (₹10 and ₹35 soap), so the
+     * shopkeeper never has to leave the bill.
+     */
+    suspend fun saveOrAddPrice(input: ProductInput): ProductSaveResult {
+        val (valid, errors) = ProductRules.validate(input)
+        if (valid == null) return ProductSaveResult.Invalid(errors)
+        val existing = dao.findByNormalizedName(valid.nameNormalized, "") ?: return saveProduct(null, input)
+        val known = listOf(Money(existing.pricePaise)) + ProductRules.decodePrices(existing.extraPrices)
+        if (valid.price !in known && known.size <= ProductRules.MAX_EXTRA_PRICES) {
+            val extras = (known.drop(1) + valid.price).sorted()
+            dao.updateProduct(existing.copy(extraPrices = ProductRules.encodePrices(extras), updatedAt = time.nowMillis()))
+        }
+        return ProductSaveResult.Saved(existing.id)
     }
 
     /** "Remove" keeps the row (old credit entries hold their own copy of name and price anyway). */
@@ -102,5 +123,5 @@ class ProductRepository(
         }
     }
 
-    private fun ProductEntity.toDomain() = Product(id, categoryId, name, Money(pricePaise), unit)
+    private fun ProductEntity.toDomain() = Product(id, categoryId, name, Money(pricePaise), unit, ProductRules.decodePrices(extraPrices))
 }

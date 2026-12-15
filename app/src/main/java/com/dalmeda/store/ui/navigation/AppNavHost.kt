@@ -7,6 +7,9 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
+import com.dalmeda.store.feature.billing.BillViewScreen
+import com.dalmeda.store.feature.billing.BillingHomeScreen
+import com.dalmeda.store.feature.billing.NewBillScreen
 import com.dalmeda.store.feature.customer.AddEditCustomerScreen
 import com.dalmeda.store.feature.customer.CustomerDetailScreen
 import com.dalmeda.store.feature.entry.EntryScreen
@@ -84,6 +87,38 @@ fun AppNavHost(
         }
         navigation<PriceListGraph>(startDestination = PriceListRoute) {
             composable<PriceListRoute> { PriceListScreen() }
+        }
+        navigation<BillingGraph>(startDestination = BillingHomeRoute) {
+            composable<BillingHomeRoute> {
+                BillingHomeScreen(
+                    onNewBill = { navController.navigate(NewBillRoute()) },
+                    onOpenBill = { id -> navController.navigate(BillViewRoute(id)) },
+                )
+            }
+            composable<NewBillRoute> {
+                NewBillScreen(
+                    onBack = { navController.popBackStack() },
+                    onGenerated = { id, wasEdit ->
+                        // Replace the form with the saved bill, so Back returns to the bills list.
+                        // After an edit the old (now out of date) bill screen is replaced as well.
+                        navController.navigate(BillViewRoute(id, autoShare = true)) {
+                            if (wasEdit) popUpTo<BillViewRoute> { inclusive = true }
+                            else popUpTo<NewBillRoute> { inclusive = true }
+                        }
+                    },
+                    onAddCustomer = {
+                        navController.navigate(AddEditCustomerRoute()) {
+                            popUpTo<NewBillRoute> { inclusive = true }
+                        }
+                    },
+                )
+            }
+            composable<BillViewRoute> {
+                BillViewScreen(
+                    onBack = { navController.popBackStack() },
+                    onEdit = { id -> navController.navigate(NewBillRoute(editBillId = id)) },
+                )
+            }
         }
         navigation<SettingsGraph>(startDestination = SettingsRoute) {
             composable<SettingsRoute> { SettingsScreen() }

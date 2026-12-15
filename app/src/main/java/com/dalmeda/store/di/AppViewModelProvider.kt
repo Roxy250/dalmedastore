@@ -6,6 +6,9 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dalmeda.store.DAlmedaApp
+import com.dalmeda.store.feature.billing.BillViewViewModel
+import com.dalmeda.store.feature.billing.BillingHomeViewModel
+import com.dalmeda.store.feature.billing.NewBillViewModel
 import com.dalmeda.store.feature.customer.AddEditCustomerViewModel
 import com.dalmeda.store.feature.customer.CustomerDetailViewModel
 import com.dalmeda.store.feature.entry.EntryViewModel
@@ -31,16 +34,28 @@ object AppViewModelProvider {
         }
         initializer {
             val c = container()
-            EntryViewModel(createSavedStateHandle(), c.customerRepository, c.ledgerRepository, c.productRepository, c.timeProvider)
+            EntryViewModel(createSavedStateHandle(), c.customerRepository, c.ledgerRepository, c.productRepository, c.timeProvider, c.appSettings)
         }
         initializer {
-            PriceListViewModel(container().productRepository)
+            PriceListViewModel(container().productRepository, container().appSettings)
         }
         initializer {
             val c = container()
             ReportsViewModel(c.ledgerRepository, c.timeProvider)
         }
-        initializer { SettingsViewModel(container().appSettings) }
+        initializer { SettingsViewModel(container().appSettings, container().shopFiles, container().backupManager) }
+        initializer { BillingHomeViewModel(container().billRepository, container().appSettings) }
+        initializer {
+            val c = container()
+            NewBillViewModel(
+                createSavedStateHandle(), c.customerRepository, c.ledgerRepository, c.billRepository,
+                c.billPdfWriter, c.appSettings, c.productRepository,
+            )
+        }
+        initializer {
+            val c = container()
+            BillViewViewModel(createSavedStateHandle(), c.billRepository, c.billPdfWriter, c.timeProvider, c.appSettings)
+        }
     }
 }
 

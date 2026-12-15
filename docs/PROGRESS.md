@@ -49,7 +49,7 @@ part of a number, try a duplicate phone, edit, archive, show archived, restore, 
 (500 + 300 − 200 = 600); correct an entry and reverse one; add products in Price List and give credit
 by picking them; open Reports (calendar icon on Ledger) and share today's summary; make a statement PDF.
 
-## Update 0.6.0 — Kannada option and Aadhaar  ← CURRENT (awaiting on-device check)
+## Update 0.6.0 — Kannada option and Aadhaar (awaiting on-device check)
 - [~] Settings → Language: English (default) / ಕನ್ನಡ, saved, changes UI immediately, ignores phone language
 - [~] Kannada: Give credit → ಬಾಕಿ, Receive payment → ಕಟ್ (buttons, entry screen, history, filters)
 - [~] Optional Aadhaar on customer form: 12 digits, auto `XXXX XXXX XXXX`, red when invalid, blocked from saving, editable
@@ -57,8 +57,46 @@ by picking them; open Reports (calendar icon on Ledger) and share today's summar
 - [~] Database v3 migration keeps all customers; `MigrationTest` added
 - [x] Aadhaar rules unit-tested (49 JVM tests pass)
 
+## Update 0.7.3 — Quiet locks, several prices per item, new items in the picker  ← CURRENT (not yet compiled)
+- [~] Lock banners removed: locked simply hides the edit controls, no message
+- [~] Products can have other prices (₹10 and ₹35 soap): "Other prices" field in the product form; the picker asks "Which price?"
+- [~] Same product at two prices makes two bill lines; same product and price merges
+- [~] Item typed while billing is saved to the Price List (also when locked), linked to the bill line, shown as Added in the picker; search and category filters reset
+- [~] A typed name that already exists adds the new price to that product instead of an error
+- [~] Database v6 migration (`products.extra_prices`); `MigrationTest` 5→6 and 1→6
+- [x] Price parsing unit-tested (72 JVM tests pass)
+
+## Update 0.7.2 — Fixes, locks, bill edit/delete, payment footer, backup
+- [~] Mobile number: exactly 10 digits (+91 / 0 prefix dropped while typing)
+- [~] Product form: "Add new category" at the end of the category list
+- [~] Price List and Billing: Lock / Unlock in the 3-dot menu (unlock asks to confirm)
+- [~] Bills: Edit (ledger entry corrected, old one kept as reversed) and Delete (soft delete + credit reversed)
+- [~] New A4 design: green letterhead band, big shop name, zebra table, total box
+- [~] Footer = payment details (UPI QR, note, UPI ID), no repeated shop name / phone
+- [~] Settings: shop UPI QR picture, UPI ID, payment note
+- [~] Backup & restore as one zip through the Android file picker (Google Drive works), safety copy before restore
+- [~] Database v5 migration; `MigrationTest` 4→5 and 1→5
+- [x] Mobile / UPI rules unit-tested (70 JVM tests pass)
+
+## Update 0.7.1 — Billing polish, quantities, custom items (compiled, tested by owner)
+- [~] Photos: all 8 EXIF orientations handled (rotated and mirrored)
+- [~] Products sold by kg/L/g/ml/dozen ask "How much?" (250 g, 500 g, 1 kg, 2 kg, or type 750g / 0.5); quick chips on each line; +/− steps 0.25 kg / 0.25 L
+- [~] "Not in the list? Add an item" in the product picker (billing and credit entry): name, price, unit, quantity, optional save to Price List
+- [~] Billing: picker opens right after choosing the customer; total and Generate always visible at the bottom; asks before discarding a bill; empty state
+- [x] Quantity quick-pick and step rules unit-tested (67 JVM tests pass)
+
+## Update 0.7.0 — Billing, PDF invoices, shop details
+- [~] Billing tab (Ledger | Price List | Billing | Settings): customer, products, quantities like 500g/250ml, auto total
+- [~] A4 PDF with letterhead, item table, total, thank-you footer, multi-page, Kannada names render
+- [~] Preview, share sheet, save a copy, bill history (search), share again
+- [~] Settings → Shop / Business Details (defaults 9980881206, Pelathije, Hirgana, Karkala); old bills unchanged
+- [~] Language now translates menus/buttons; product names always as saved
+- [~] Database v4 migration; `MigrationTest` 3→4 and 1→4
+- [x] Quantity-unit and shop-rule logic unit-tested (62 JVM tests pass)
+
 ## Phase 6 — Backup, restore, export
-- [ ] Local backup file + restore (with validation), CSV/Excel export, share sheet
+- [x] Local backup file + restore (done in 0.7.2)
+- [ ] CSV/Excel export, PDF customer statements
 
 ## Phase 7 — Sync
 - [ ] Supabase project, auth, RLS; sync columns; WorkManager sync; pending indicator

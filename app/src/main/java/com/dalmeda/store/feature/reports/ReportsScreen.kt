@@ -1,5 +1,6 @@
 package com.dalmeda.store.feature.reports
 
+import com.dalmeda.store.ui.i18n.appString
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dalmeda.store.R
-import com.dalmeda.store.ui.i18n.ledgerString
 import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.core.share.Share
 import com.dalmeda.store.core.time.TimeFormat
@@ -68,17 +67,17 @@ fun ReportsScreen(
     val search by viewModel.searchQuery.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val zone = viewModel.zone
-    val shareTitle = stringResource(R.string.share_with)
+    val shareTitle = appString(R.string.share_with)
     val shareText = summaryText(state.range, state.summary, state.outstanding.totalOutstanding)
 
     Scaffold(
         topBar = {
             AppTopBar(
-                title = stringResource(R.string.reports_title),
+                title = appString(R.string.reports_title),
                 onBack = onBack,
                 actions = {
                     IconButton(onClick = { Share.text(context, shareText, shareTitle) }) {
-                        Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.reports_share))
+                        Icon(Icons.Filled.Share, contentDescription = appString(R.string.reports_share))
                     }
                 },
             )
@@ -102,7 +101,7 @@ fun ReportsScreen(
                         FilterChip(
                             selected = state.period == p,
                             onClick = { viewModel.setPeriod(p) },
-                            label = { Text(stringResource(periodLabel(p))) },
+                            label = { Text(appString(periodLabel(p))) },
                         )
                     }
                 }
@@ -126,7 +125,7 @@ fun ReportsScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 ) {
                     Column(Modifier.padding(16.dp)) {
-                        Text(stringResource(R.string.dash_total_outstanding), style = MaterialTheme.typography.labelLarge)
+                        Text(appString(R.string.dash_total_outstanding), style = MaterialTheme.typography.labelLarge)
                         Text(
                             state.outstanding.totalOutstanding.format(),
                             style = AmountTextStyle.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
@@ -134,9 +133,9 @@ fun ReportsScreen(
                         )
                         val out = state.outstanding
                         Text(
-                            (if (out.customersOwing == 1) stringResource(R.string.dash_customers_owe_one)
-                            else stringResource(R.string.dash_customers_owe_many, out.customersOwing)) +
-                                (if (out.customersInAdvance > 0) " · " + stringResource(R.string.dash_advance, out.totalAdvance.format()) else ""),
+                            (if (out.customersOwing == 1) appString(R.string.dash_customers_owe_one)
+                            else appString(R.string.dash_customers_owe_many, out.customersOwing)) +
+                                (if (out.customersInAdvance > 0) " · " + appString(R.string.dash_advance, out.totalAdvance.format()) else ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -145,7 +144,7 @@ fun ReportsScreen(
             }
 
             if (state.days.isNotEmpty()) {
-                item(key = "days_header") { SectionHeader(stringResource(R.string.reports_by_day)) }
+                item(key = "days_header") { SectionHeader(appString(R.string.reports_by_day)) }
                 items(state.days, key = { "day_" + it.date }) { day ->
                     Row(
                         Modifier
@@ -160,7 +159,7 @@ fun ReportsScreen(
             }
 
             if (state.topBalances.isNotEmpty()) {
-                item(key = "top_header") { SectionHeader(stringResource(R.string.reports_top_balances)) }
+                item(key = "top_header") { SectionHeader(appString(R.string.reports_top_balances)) }
                 items(state.topBalances, key = { "top_" + it.customer.id }) { s ->
                     Row(
                         Modifier
@@ -174,25 +173,25 @@ fun ReportsScreen(
                 }
             }
 
-            item(key = "tx_header") { SectionHeader(stringResource(R.string.reports_transactions)) }
+            item(key = "tx_header") { SectionHeader(appString(R.string.reports_transactions)) }
             item(key = "tx_filters") {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     SearchField(
                         query = search,
                         onQueryChange = viewModel::onSearchChange,
-                        placeholder = stringResource(R.string.reports_search_hint),
+                        placeholder = appString(R.string.reports_search_hint),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-                        FilterChip(state.typeFilter == TypeFilter.ALL, { viewModel.setTypeFilter(TypeFilter.ALL) }, { Text(stringResource(R.string.filter_all)) })
-                        FilterChip(state.typeFilter == TypeFilter.CREDIT, { viewModel.setTypeFilter(TypeFilter.CREDIT) }, { Text(ledgerString(R.string.entry_type_credit)) })
-                        FilterChip(state.typeFilter == TypeFilter.PAYMENT, { viewModel.setTypeFilter(TypeFilter.PAYMENT) }, { Text(ledgerString(R.string.entry_type_payment)) })
+                        FilterChip(state.typeFilter == TypeFilter.ALL, { viewModel.setTypeFilter(TypeFilter.ALL) }, { Text(appString(R.string.filter_all)) })
+                        FilterChip(state.typeFilter == TypeFilter.CREDIT, { viewModel.setTypeFilter(TypeFilter.CREDIT) }, { Text(appString(R.string.entry_type_credit)) })
+                        FilterChip(state.typeFilter == TypeFilter.PAYMENT, { viewModel.setTypeFilter(TypeFilter.PAYMENT) }, { Text(appString(R.string.entry_type_payment)) })
                     }
                 }
             }
             if (state.entries.isEmpty() && !state.isLoading) {
                 item(key = "tx_empty") {
                     Text(
-                        stringResource(R.string.reports_no_transactions),
+                        appString(R.string.reports_no_transactions),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
                     )
@@ -206,7 +205,7 @@ fun ReportsScreen(
                     subtitle = listOfNotNull(
                         if (state.range?.isSingleDay == true) TimeFormat.time(e.occurredAt, zone) else TimeFormat.dateTime(e.occurredAt, zone),
                         e.note,
-                        if (e.itemCount > 0) stringResource(R.string.entry_items_count, e.itemCount) else null,
+                        if (e.itemCount > 0) appString(R.string.entry_items_count, e.itemCount) else null,
                     ).joinToString(" · "),
                     reversed = e.reversed,
                     onClick = { onOpenCustomer(e.customerId) },
@@ -228,19 +227,19 @@ private fun SummaryCard(summary: PeriodSummary) {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth()) {
-                Figure(stringResource(R.string.reports_credit_given), summary.creditTotal, summary.creditCount, ledger.credit, Modifier.weight(1f))
-                Figure(stringResource(R.string.reports_payments_received), summary.paymentTotal, summary.paymentCount, ledger.payment, Modifier.weight(1f))
+                Figure(appString(R.string.reports_credit_given), summary.creditTotal, summary.creditCount, ledger.credit, Modifier.weight(1f))
+                Figure(appString(R.string.reports_payments_received), summary.paymentTotal, summary.paymentCount, ledger.payment, Modifier.weight(1f))
             }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.reports_net), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(appString(R.string.reports_net), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     (if (summary.net.isNegative) "−" else if (summary.net.isPositive) "+" else "") + summary.net.abs().format(),
                     style = AmountTextStyle,
                 )
             }
             Text(
-                stringResource(R.string.reports_net_help),
+                appString(R.string.reports_net_help),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -254,7 +253,7 @@ private fun Figure(label: String, amount: Money, count: Int, color: androidx.com
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(amount.format(), style = AmountTextStyle.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold), color = color)
         Text(
-            if (count == 1) stringResource(R.string.entries_one) else stringResource(R.string.entries_many, count),
+            if (count == 1) appString(R.string.entries_one) else appString(R.string.entries_many, count),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -286,9 +285,9 @@ private fun rangeText(range: TimeRange): String =
 @Composable
 private fun summaryText(range: TimeRange?, summary: PeriodSummary, outstanding: Money): String {
     val period = range?.let(::rangeText) ?: ""
-    return stringResource(
+    return appString(
         R.string.reports_share_text,
-        stringResource(R.string.app_name),
+        appString(R.string.app_name),
         period,
         summary.creditTotal.format(), summary.creditCount,
         summary.paymentTotal.format(), summary.paymentCount,

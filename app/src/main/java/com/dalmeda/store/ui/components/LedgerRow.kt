@@ -1,5 +1,6 @@
 package com.dalmeda.store.ui.components
 
+import com.dalmeda.store.ui.i18n.appString
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,12 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dalmeda.store.R
-import com.dalmeda.store.ui.i18n.ledgerString
 import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.data.ledger.EntryType
 import com.dalmeda.store.ui.theme.AmountTextStyle
@@ -66,7 +65,7 @@ fun LedgerRow(
             Surface(shape = CircleShape, color = if (isCredit) ledger.creditContainer else ledger.paymentContainer) {
                 Icon(
                     imageVector = if (isCredit) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                    contentDescription = ledgerString(if (isCredit) R.string.label_credit else R.string.label_payment),
+                    contentDescription = appString(if (isCredit) R.string.label_credit else R.string.label_payment),
                     tint = if (isCredit) ledger.credit else ledger.payment,
                     modifier = Modifier.padding(6.dp),
                 )
@@ -94,7 +93,7 @@ fun LedgerRow(
                     modifier = Modifier.padding(top = 2.dp),
                 ) {
                     Text(
-                        stringResource(R.string.entry_reversed_tag),
+                        appString(R.string.entry_reversed_tag),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                     )
@@ -109,7 +108,7 @@ fun LedgerRow(
             )
             if (balanceAfter != null) {
                 Text(
-                    stringResource(R.string.entry_balance_after, balanceAfter.format()),
+                    appString(R.string.entry_balance_after, balanceAfter.format()),
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -123,8 +122,8 @@ fun LedgerRow(
 fun entryDescription(type: EntryType, note: String?, itemNames: List<String>, itemCount: Int = itemNames.size): String =
     when {
         itemNames.isNotEmpty() -> itemNames.joinToString(", ") + (note?.let { " · $it" } ?: "")
-        itemCount > 0 -> stringResource(R.string.entry_items_count, itemCount) + (note?.let { " · $it" } ?: "")
+        itemCount > 0 -> appString(R.string.entry_items_count, itemCount) + (note?.let { " · $it" } ?: "")
         !note.isNullOrBlank() -> note
-        type == EntryType.PAYMENT -> ledgerString(R.string.label_payment)
-        else -> ledgerString(R.string.label_credit)
+        type == EntryType.PAYMENT -> appString(R.string.label_payment)
+        else -> appString(R.string.label_credit)
     }

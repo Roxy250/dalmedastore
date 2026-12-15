@@ -1,5 +1,6 @@
 package com.dalmeda.store.feature.entry
 
+import com.dalmeda.store.ui.i18n.appString
 import android.app.DatePickerDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +49,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dalmeda.store.R
-import com.dalmeda.store.ui.i18n.ledgerString
+import com.dalmeda.store.data.ledger.Quantity
 import com.dalmeda.store.core.time.TimeFormat
 import com.dalmeda.store.data.customer.CustomerSummary
 import com.dalmeda.store.data.ledger.EntryRules
@@ -89,12 +89,13 @@ fun EntryScreen(
 ) {
     val state = viewModel.state
     var showPicker by rememberSaveable { mutableStateOf(false) }
+    var customName by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(state.saved) {
         if (state.saved) onDone()
     }
 
-    val title = ledgerString(
+    val title = appString(
         when {
             state.isCorrection -> R.string.entry_correct_title
             state.type == EntryType.PAYMENT -> R.string.entry_receive_payment
@@ -102,12 +103,14 @@ fun EntryScreen(
         }
     )
 
+    val customerQuery by viewModel.customerQuery.collectAsStateWithLifecycle()
+    val customerResults by viewModel.customerResults.collectAsStateWithLifecycle()
     val problem = state.problem
     Scaffold(topBar = { AppTopBar(title = title, onBack = onDone) }) { padding ->
         when {
             problem != null -> EmptyState(
                 icon = Icons.Filled.Person,
-                title = stringResource(
+                title = appString(
                     when (problem) {
                         EntryProblem.ALREADY_REVERSED -> R.string.entry_problem_reversed
                         EntryProblem.ENTRY_NOT_FOUND -> R.string.entry_problem_not_found
@@ -119,7 +122,10 @@ fun EntryScreen(
             )
             state.isLoading -> Unit
             state.customer == null -> CustomerPicker(
-                viewModel = viewModel,
+                query = customerQuery,
+                onQueryChange = viewModel::onCustomerQueryChange,
+                results = customerResults,
+                onSelect = viewModel::selectCustomer,
                 showError = state.customerError,
                 onAddCustomer = onAddCustomer,
                 modifier = Modifier.padding(padding),
@@ -131,6 +137,16 @@ fun EntryScreen(
                 modifier = Modifier.padding(padding),
             )
         }
+    }
+
+    customName?.let { initial ->
+        CustomItemDialog(
+            initialName = initial,
+            canSaveToList = true,
+            onSubmit = viewModel::addCustomItem,
+            onAdded = { item -> viewModel.onCustomItemAdded(item); customName = null },
+            onDismiss = { customName = null },
+        )
     }
 
     if (showPicker) {
@@ -145,8 +161,9 @@ fun EntryScreen(
             selectedCategory = category,
             onCategoryChange = viewModel::onProductCategoryChange,
             products = products,
-            addedQuantities = state.items.mapNotNull { i -> i.productId?.let { id -> i.quantityMilli?.let { id to it } } }.toMap(),
-            onPick = viewModel::addProduct,
+            addedQuantities = state.items.addedQuantities(),
+            onPick = { product, milli -> viewModel.addProduct(product, milli) },
+            onAddCustom = { customName = it },
             onDismiss = { showPicker = false },
         )
     }
@@ -154,44 +171,45 @@ fun EntryScreen(
     if (state.warnings.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = viewModel::dismissWarnings,
-            title = { Text(stringResource(R.string.warn_title)) },
+            title = { Text(appString(R.string.warn_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.warnings.forEach { w ->
                         Text(
                             when (w) {
                                 is EntryRules.Warning.Overpayment ->
-                                    if (w.outstanding.isZero) stringResource(R.string.warn_overpay_nothing_due, w.advance.format())
-                                    else stringResource(R.string.warn_overpay, w.outstanding.format(), w.advance.format())
-                                is EntryRules.Warning.LargeAmount -> stringResource(R.string.warn_large, w.amount.format())
+                                    if (w.outstanding.isZero) appString(R.string.warn_overpay_nothing_due, w.advance.format())
+                                    else appString(R.string.warn_overpay, w.outstanding.format(), w.advance.format())
+                                is EntryRules.Warning.LargeAmount -> appString(R.string.warn_large, w.amount.format())
                             }
                         )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.save(confirmed = true) }) { Text(stringResource(R.string.dup_save_anyway)) } },
-            dismissButton = { TextButton(onClick = viewModel::dismissWarnings) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { TextButton(onClick = { viewModel.save(confirmed = true) }) { Text(appString(R.string.dup_save_anyway)) } },
+            dismissButton = { TextButton(onClick = viewModel::dismissWarnings) { Text(appString(R.string.action_cancel)) } },
         )
     }
 
     if (state.saveError) {
         AlertDialog(
             onDismissRequest = viewModel::dismissSaveError,
-            text = { Text(stringResource(R.string.error_save_failed)) },
+            text = { Text(appString(R.string.error_save_failed)) },
             confirmButton = { TextButton(onClick = viewModel::dismissSaveError) { Text("OK") } },
         )
     }
 }
 
 @Composable
-private fun CustomerPicker(
-    viewModel: EntryViewModel,
+fun CustomerPicker(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    results: List<CustomerSummary>,
+    onSelect: (CustomerSummary) -> Unit,
     showError: Boolean,
     onAddCustomer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val query by viewModel.customerQuery.collectAsStateWithLifecycle()
-    val results by viewModel.customerResults.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
 
     Column(
@@ -200,15 +218,15 @@ private fun CustomerPicker(
             .imePadding(),
     ) {
         Text(
-            stringResource(R.string.entry_pick_customer),
+            appString(R.string.entry_pick_customer),
             style = MaterialTheme.typography.titleMedium,
             color = if (showError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
         )
         SearchField(
             query = query,
-            onQueryChange = viewModel::onCustomerQueryChange,
-            placeholder = stringResource(R.string.search_customers_hint),
+            onQueryChange = onQueryChange,
+            placeholder = appString(R.string.search_customers_hint),
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .focusRequester(focus),
@@ -220,13 +238,13 @@ private fun CustomerPicker(
                 .verticalScroll(rememberScrollState()),
         ) {
             results.take(50).forEach { summary ->
-                PickerRow(summary, onClick = { viewModel.selectCustomer(summary) })
+                PickerRow(summary, onClick = { onSelect(summary) })
                 HorizontalDivider(Modifier.padding(start = 72.dp))
             }
             TextButton(onClick = onAddCustomer, modifier = Modifier.padding(8.dp)) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.customer_add))
+                Text(appString(R.string.customer_add))
             }
         }
     }
@@ -290,7 +308,7 @@ private fun EntryForm(
                     BalanceLabel(state.balanceBefore)
                 }
                 if (!state.isCorrection) {
-                    TextButton(onClick = viewModel::clearCustomer) { Text(stringResource(R.string.action_change)) }
+                    TextButton(onClick = viewModel::clearCustomer) { Text(appString(R.string.action_change)) }
                 }
             }
         }
@@ -298,14 +316,14 @@ private fun EntryForm(
         // Credit / Payment toggle
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TypeButton(
-                text = ledgerString(R.string.entry_type_credit),
+                text = appString(R.string.entry_type_credit),
                 selected = isCredit,
                 color = ledger.credit,
                 onClick = { viewModel.setType(EntryType.CREDIT) },
                 modifier = Modifier.weight(1f),
             )
             TypeButton(
-                text = ledgerString(R.string.entry_type_payment),
+                text = appString(R.string.entry_type_payment),
                 selected = !isCredit,
                 color = ledger.payment,
                 onClick = { viewModel.setType(EntryType.PAYMENT) },
@@ -318,22 +336,29 @@ private fun EntryForm(
             if (state.items.isNotEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(vertical = 4.dp)) {
-                        state.items.forEach { item -> ItemRow(item, viewModel) }
+                        state.items.forEach { item ->
+                            ItemRow(
+                                item = item,
+                                onStep = { up -> viewModel.stepQuantity(item.key, up) },
+                                onQuantityChange = { viewModel.setQuantityText(item.key, it) },
+                                onRemove = { viewModel.removeItem(item.key) },
+                            )
+                        }
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                            Text(stringResource(R.string.entry_items_total), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            Text(appString(R.string.entry_items_total), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text(state.itemsTotal.format(), style = AmountTextStyle.copy(fontSize = 20.sp), color = accent)
                         }
                     }
                 }
                 if (state.itemsError) {
-                    Text(stringResource(R.string.error_quantity), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    Text(appString(R.string.error_quantity), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             OutlinedButton(onClick = onOpenPicker, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(if (state.items.isEmpty()) R.string.entry_add_products else R.string.entry_add_more_products))
+                Text(appString(if (state.items.isEmpty()) R.string.entry_add_products else R.string.entry_add_more_products))
             }
         }
 
@@ -342,7 +367,7 @@ private fun EntryForm(
             OutlinedTextField(
                 value = state.amountText,
                 onValueChange = viewModel::onAmountChange,
-                label = { Text(stringResource(R.string.field_amount)) },
+                label = { Text(appString(R.string.field_amount)) },
                 prefix = { Text("₹ ", style = AmountTextStyle.copy(fontSize = 26.sp)) },
                 textStyle = AmountTextStyle.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = accent),
                 isError = state.amountError != null,
@@ -363,7 +388,7 @@ private fun EntryForm(
         OutlinedTextField(
             value = state.note,
             onValueChange = viewModel::onNoteChange,
-            label = { Text(stringResource(if (isCredit) R.string.field_note_credit else R.string.field_note_payment)) },
+            label = { Text(appString(if (isCredit) R.string.field_note_credit else R.string.field_note_payment)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             modifier = Modifier.fillMaxWidth(),
@@ -372,26 +397,26 @@ private fun EntryForm(
         // Date (back-dating supported for copying the old notebook)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.field_date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(appString(R.string.field_date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(TimeFormat.dateTime(state.occurredAt, zone), style = MaterialTheme.typography.bodyLarge)
-                if (state.dateError) Text(stringResource(R.string.error_future_date), color = MaterialTheme.colorScheme.error)
+                if (state.dateError) Text(appString(R.string.error_future_date), color = MaterialTheme.colorScheme.error)
             }
             TextButton(onClick = {
                 val d = Instant.ofEpochMilli(state.occurredAt).atZone(zone).toLocalDate()
                 DatePickerDialog(context, { _, y, m, day -> viewModel.setDate(LocalDate.of(y, m + 1, day)) }, d.year, d.monthValue - 1, d.dayOfMonth)
                     .apply { datePicker.maxDate = System.currentTimeMillis() }
                     .show()
-            }) { Text(stringResource(R.string.action_change_date)) }
+            }) { Text(appString(R.string.action_change_date)) }
         }
 
         if (state.isCorrection) {
             OutlinedTextField(
                 value = state.reason,
                 onValueChange = viewModel::onReasonChange,
-                label = { Text(stringResource(R.string.field_reason)) },
+                label = { Text(appString(R.string.field_reason)) },
                 isError = state.reasonError,
                 supportingText = {
-                    Text(stringResource(if (state.reasonError) R.string.error_reason_required else R.string.correction_help))
+                    Text(appString(if (state.reasonError) R.string.error_reason_required else R.string.correction_help))
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -413,9 +438,9 @@ private fun EntryForm(
             } else {
                 Text(
                     when {
-                        amount == null -> stringResource(R.string.action_save)
-                        isCredit -> ledgerString(R.string.entry_save_credit, amount.format())
-                        else -> ledgerString(R.string.entry_save_payment, amount.format())
+                        amount == null -> appString(R.string.action_save)
+                        isCredit -> appString(R.string.entry_save_credit, amount.format())
+                        else -> appString(R.string.entry_save_payment, amount.format())
                     },
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
@@ -438,8 +463,15 @@ private fun TypeButton(text: String, selected: Boolean, color: Color, onClick: (
     }
 }
 
+/** One product line with − / + buttons and a quantity box. Used by the entry and billing screens. */
 @Composable
-private fun ItemRow(item: DraftItem, viewModel: EntryViewModel) {
+fun ItemRow(
+    item: DraftItem,
+    onStep: (up: Boolean) -> Unit,
+    onQuantityChange: (String) -> Unit,
+    onRemove: () -> Unit,
+) {
+    Column {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -447,7 +479,7 @@ private fun ItemRow(item: DraftItem, viewModel: EntryViewModel) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 item.unitPrice.format() + (item.unit?.let { " / $it" } ?: "") +
                     (item.lineTotal?.let { "  =  ${it.format()}" } ?: ""),
@@ -455,27 +487,32 @@ private fun ItemRow(item: DraftItem, viewModel: EntryViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = { viewModel.stepQuantity(item.key, up = false) }, modifier = Modifier.width(40.dp)) { Text("−", fontSize = 20.sp) }
+        TextButton(onClick = { onStep(false) }, modifier = Modifier.width(40.dp)) { Text("−", fontSize = 20.sp) }
         OutlinedTextField(
             value = item.quantityText,
-            onValueChange = { viewModel.setQuantityText(item.key, it) },
+            onValueChange = onQuantityChange,
             singleLine = true,
             isError = item.quantityMilli == null,
             textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.width(72.dp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+            suffix = if (item.quantityText.all { it.isDigit() || it == '.' } && item.unit != null) {
+                { Text(item.unit, style = MaterialTheme.typography.bodySmall) }
+            } else null,
+            modifier = Modifier.width(112.dp),
         )
-        TextButton(onClick = { viewModel.stepQuantity(item.key, up = true) }, modifier = Modifier.width(40.dp)) { Text("+", fontSize = 20.sp) }
-        IconButton(onClick = { viewModel.removeItem(item.key) }) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_remove))
+        TextButton(onClick = { onStep(true) }, modifier = Modifier.width(40.dp)) { Text("+", fontSize = 20.sp) }
+        IconButton(onClick = onRemove) {
+            Icon(Icons.Filled.Close, contentDescription = appString(R.string.action_remove))
         }
+    }
+    QuickQuantityChips(unit = item.unit, onPick = { onQuantityChange(Quantity.format(it)) })
     }
 }
 
 @Composable
 private fun amountErrorText(error: EntryRules.AmountError): String = when (error) {
-    EntryRules.AmountError.REQUIRED -> stringResource(R.string.error_amount_required)
-    EntryRules.AmountError.INVALID -> stringResource(R.string.error_amount_invalid)
-    EntryRules.AmountError.ZERO -> stringResource(R.string.error_amount_zero)
-    EntryRules.AmountError.TOO_LARGE -> stringResource(R.string.error_amount_large)
+    EntryRules.AmountError.REQUIRED -> appString(R.string.error_amount_required)
+    EntryRules.AmountError.INVALID -> appString(R.string.error_amount_invalid)
+    EntryRules.AmountError.ZERO -> appString(R.string.error_amount_zero)
+    EntryRules.AmountError.TOO_LARGE -> appString(R.string.error_amount_large)
 }

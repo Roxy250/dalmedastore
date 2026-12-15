@@ -79,3 +79,22 @@ folder (and commit it if you use Git): it is needed to write and test migrations
 - **Financial records are never hard-deleted.** Corrections are reversal/adjustment entries.
 - Feature code depends on repositories, never on DAOs directly.
 - Each screen = `XScreen` (stateless UI) + `XViewModel` (state, from Phase 2).
+
+
+## v0.7.3
+- Locked screens stay quiet: edit controls are simply hidden.
+- Items can have several prices (₹10 and ₹35 soap); billing asks which one.
+- An item added while billing appears in the picker straight away.
+
+## v0.7.2
+- Mobile numbers: exactly 10 digits.
+- Add a category straight from the product form.
+- Lock / Unlock for the Price List and Billing (3-dot menu).
+- Edit and delete bills (the customer ledger keeps the history).
+- New PDF design; the footer shows payment details (UPI QR, UPI ID, note) set in Settings.
+- Backup & restore to one file; pick Google Drive in the file picker.
+
+## v0.7 — Billing
+- Billing tab: pick customer + products (type 500g, 250ml), generate an A4 PDF bill, preview, share (WhatsApp/Gmail/…), save a copy, find old bills.
+- Settings → Shop / Business Details feeds the PDF letterhead; Kannada product names print correctly (bundled Noto Sans Kannada, OFL).
+- Language option now translates menus and buttons; product names stay exactly as saved.

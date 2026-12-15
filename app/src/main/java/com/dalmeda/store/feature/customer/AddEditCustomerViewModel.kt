@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.dalmeda.store.data.customer.Aadhaar
+import com.dalmeda.store.data.customer.PhoneNumber
 import com.dalmeda.store.data.customer.Customer
 import com.dalmeda.store.data.customer.CustomerInput
 import com.dalmeda.store.data.customer.CustomerInputErrors
@@ -130,9 +131,8 @@ class AddEditCustomerViewModel(
     }
 
     fun onPhoneChange(value: String) {
-        // Allow digits plus the separators people type: + - space ( )
-        val filtered = value.filter { it.isDigit() || it in "+- ()" }.take(18)
-        update(state.copy(phone = filtered, errors = state.errors.copy(phone = null)))
+        // Exactly 10 digits: nothing else can be typed.
+        update(state.copy(phone = PhoneNumber.typing(value), errors = state.errors.copy(phone = null)))
     }
 
     fun onAadhaarChange(value: String) {

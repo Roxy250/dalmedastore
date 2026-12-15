@@ -140,3 +140,85 @@ class LedgerMathTest {
         assertTrue(EntryRules.isInFuture(1_001 + EntryRules.FUTURE_TOLERANCE_MS, now = 1_000))
     }
 }
+
+class QuantityUnitTest {
+    @Test fun grams_and_ml_are_understood_for_kg_and_litre_products() {
+        assertEquals(500L, Quantity.parseWithUnit("500g", "kg"))
+        assertEquals(700L, Quantity.parseWithUnit("700 g", "kg"))
+        assertEquals(250L, Quantity.parseWithUnit("250ml", "L"))
+        assertEquals(1500L, Quantity.parseWithUnit("1.5kg", "kg"))
+        assertEquals(2000L, Quantity.parseWithUnit("2", "kg"))
+        assertEquals(1000L, Quantity.parseWithUnit("1000g", "kg"))
+        assertEquals(2000L, Quantity.parseWithUnit("2l", "L"))
+    }
+
+    @Test fun kg_typed_for_a_gram_product() {
+        assertEquals(1_500_000L, Quantity.parseWithUnit("1.5kg", "g"))
+    }
+
+    @Test fun wrong_unit_for_product_is_rejected() {
+        assertNull(Quantity.parseWithUnit("500g", "pc"))
+        assertNull(Quantity.parseWithUnit("500g", null))
+        assertNull(Quantity.parseWithUnit("500g", "L"))
+        assertNull(Quantity.parseWithUnit("g", "kg"))
+        assertNull(Quantity.parseWithUnit("0g", "kg"))
+        assertNull(Quantity.parseWithUnit("1.2.3g", "kg"))
+    }
+
+    @Test fun plain_numbers_still_parse_as_before() {
+        assertEquals(1500L, Quantity.parseWithUnit("1.5", null))
+        assertNull(Quantity.parseWithUnit("abc", "kg"))
+    }
+
+    @Test fun display_uses_shopkeeper_units() {
+        assertEquals("500 g", Quantity.display(500, "kg"))
+        assertEquals("2 kg", Quantity.display(2000, "kg"))
+        assertEquals("1.5 kg", Quantity.display(1500, "kg"))
+        assertEquals("250 ml", Quantity.display(250, "L"))
+        assertEquals("2 pcs", Quantity.display(2000, "pc"))
+        assertEquals("1 pc", Quantity.display(1000, "pc"))
+        assertEquals("3", Quantity.display(3000, null))
+        assertEquals("1 pkt", Quantity.display(1000, "pkt"))
+    }
+
+    @Test fun rice_example_from_the_spec() {
+        // 500 g of rice at Rs 60/kg = Rs 30
+        val q = Quantity.parseWithUnit("500g", "kg")!!
+        assertEquals(Money.ofRupees(30), Quantity.lineTotal(Money.ofRupees(60), q))
+    }
+}
+
+class QuantityQuickPickTest {
+    @Test fun halfKiloIsOneQuickTap() {
+        val half = Quantity.quickPicks("kg").first { it.first == "500 g" }
+        assertEquals(500L, half.second)
+        assertEquals(Money.ofRupees(30), Quantity.lineTotal(Money.ofRupees(60), half.second))
+    }
+
+    @Test fun everyQuickPickIsValid() {
+        listOf("kg", "g", "L", "ml", "dozen").forEach { unit ->
+            Quantity.quickPicks(unit).forEach { (_, milli) ->
+                assertTrue("$unit $milli", milli in 1..Quantity.MAX)
+            }
+        }
+    }
+
+    @Test fun stepsMatchTheUnit() {
+        assertEquals(250L, Quantity.stepFor("kg"))
+        assertEquals(250L, Quantity.stepFor("L"))
+        assertEquals(1000L, Quantity.stepFor("pc"))
+        assertEquals(1000L, Quantity.stepFor(null))
+    }
+
+    @Test fun measuredUnits() {
+        assertTrue(Quantity.isMeasured("kg"))
+        assertTrue(Quantity.isMeasured("L"))
+        assertFalse(Quantity.isMeasured("pc"))
+        assertFalse(Quantity.isMeasured(null))
+    }
+
+    @Test fun pointFiveAndSuffixesParse() {
+        assertEquals(500L, Quantity.parseWithUnit(".5", "kg"))
+        assertEquals(500L, Quantity.parseWithUnit("500g", "kg"))
+    }
+}

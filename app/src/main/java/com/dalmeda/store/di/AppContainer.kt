@@ -5,6 +5,10 @@ import com.dalmeda.store.core.DeviceId
 import com.dalmeda.store.core.settings.AppSettings
 import com.dalmeda.store.core.time.SystemTimeProvider
 import com.dalmeda.store.core.time.TimeProvider
+import com.dalmeda.store.data.bill.BillPdfWriter
+import com.dalmeda.store.data.bill.BillRepository
+import com.dalmeda.store.data.backup.BackupManager
+import com.dalmeda.store.data.bill.ShopFiles
 import com.dalmeda.store.data.customer.CustomerRepository
 import com.dalmeda.store.data.db.AppDatabase
 import com.dalmeda.store.data.ledger.LedgerRepository
@@ -46,6 +50,14 @@ class AppContainer(context: Context) {
     }
 
     val productRepository: ProductRepository by lazy { ProductRepository(database, timeProvider) }
+
+    val billRepository: BillRepository by lazy {
+        BillRepository(database, ledgerRepository, timeProvider) { deviceId.value }
+    }
+
+    val billPdfWriter: BillPdfWriter by lazy { BillPdfWriter(appContext) }
+    val shopFiles: ShopFiles by lazy { ShopFiles(appContext) }
+    val backupManager: BackupManager by lazy { BackupManager(appContext, database, appSettings, timeProvider) }
 
     val statementPdfWriter: StatementPdfWriter by lazy { StatementPdfWriter(appContext) }
 }

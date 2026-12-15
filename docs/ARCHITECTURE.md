@@ -109,13 +109,22 @@ typing. The profile shows it masked (`XXXX XXXX 1234`); tap to reveal. It is exc
 PDF statements and (Phase 6) exports. Migration 2→3 is `ALTER TABLE ... ADD COLUMN`, existing customers keep NULL.
 Note: the database is in Android Auto Backup (ADR-009), so Aadhaar is included there; revisit with encryption in Phase 8.
 
-### ADR-018 — Language: English default, Kannada only for credit/payment wording
+### ADR-018 — Language: English default, Kannada interface (revised in ADR-021)
 Choice is stored in SharedPreferences (`AppSettings`) and never follows the phone language. Kannada terms live in code
 (`KannadaTerms`, not `values-kn`) so the system locale can't switch the UI. Only the credit/payment words change
 (ಬಾಕಿ / ಕಟ್). Customer data, numbers and ₹ formatting stay as stored; the database is never translated.
 Product names are shown exactly as entered (type them in Kannada if wanted).
 
-## Data model (schema v3: customers, ledger entries, items, categories, products)
+### ADR-019 — Bills are immutable snapshots; optional credit entry
+A bill (`bills` + `bill_items`, schema v4) copies the customer name/mobile, the shop letterhead, and each item's name, unit and price at creation. Later price-list, customer or shop edits never change an old bill or a regenerated PDF. A switch "Add this bill to customer's credit" (default on) writes a matching CREDIT ledger entry in the same DB transaction and stores its id on the bill. Bill numbers are sequential (`MAX+1`, unique); Phase 7 sync must resolve clashes between devices. No discount field (the ledger model has none).
+
+### ADR-020 — PDF with bundled Noto Sans Kannada
+Bills and statements use `android.graphics.pdf.PdfDocument` + `StaticLayout` (wrapping and Kannada shaping). Noto Sans Kannada Regular/Bold (OFL, see `docs/FONT_LICENSE_NotoSansKannada_OFL.txt`) is bundled in `res/font`; it also has Latin and ₹, so one font covers the whole page. PDFs live in `filesDir/bills`, shared through FileProvider, excluded from cloud backup (they can be regenerated from the snapshot).
+
+### ADR-021 — Language policy (supersedes ADR-018 scope)
+Language controls interface wording only (menus, buttons, headings). Kannada text lives in `KannadaTerms.overrides` (not `values-kn`) so the phone's locale never switches the app; all screens use `appString()`. Product names, customer details, prices and the database are never translated or modified. Customer identification labels and reminder messages stay English. Kannada UI wording is machine-authored and needs native review.
+
+## Data model (schema v4: customers, ledger entries, items, categories, products, bills, bill items)
 
 All primary keys are **UUID strings** generated on the device, so records
 created offline on two phones never collide when synced (Phase 7).
@@ -168,3 +177,32 @@ time of sale*, so later price changes don't rewrite old bills.
 - Backend access rules (Supabase Row Level Security, or Firestore rules) limit every row to the shop's account; devices
   sign in with a shop account.
 - UI shows a pending-sync count/indicator.
+
+
+## Decisions added in 0.7.2
+
+**ADR-022 — Schema v5.** `bills` gains `updated_at`, `deleted_at`, `pay_upi`, `pay_note`, `pay_qr_file`.
+Payment details are snapshotted per bill, like the letterhead, so old bills keep the QR they were issued with.
+Each QR import gets a new file name for the same reason.
+
+**ADR-023 — Bill edit and delete.** Editing replaces the bill's items in place (same bill number) and, in the
+same transaction, corrects the linked CREDIT entry through `LedgerRepository.correct` (original kept, marked
+reversed). Deleting sets `deleted_at` and reverses the credit entry. Bill numbers are never reused. The ledger
+therefore always explains why a balance changed.
+
+**ADR-024 — Lock toggles.** Price List and Billing locks are stored in settings and only hide edit controls.
+They prevent accidents; they are not security (PIN/biometric is Phase 8).
+
+**ADR-025 — Backup format.** One zip: `manifest.json` (format 1, dbVersion), `data/<table>.json`, `settings.json`,
+`photos/*`, `shop/*`. Written and read through the Storage Access Framework so Google Drive works with no OAuth or
+API keys. Restore validates everything first, keeps `before_last_restore.zip`, then replaces data in one transaction.
+The file contains customer data (including Aadhaar if entered), so the UI warns to keep it private.
+
+## Decisions added in 0.7.3
+
+**ADR-026 — Several prices per product.** `products.extra_prices` (schema v6) holds the other prices as comma
+separated paise. The main price stays the default. Bill and ledger lines keep their own price snapshot, so no
+other table changes. Chosen over a variants table because the shop needs only a price, not a label or stock.
+
+**ADR-027 — Items typed while billing.** They are saved to the Price List even when it is locked (adding cannot
+change an existing price). An existing name gets the new price as another price, never a duplicate product.

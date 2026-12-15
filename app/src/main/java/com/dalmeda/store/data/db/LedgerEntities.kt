@@ -91,6 +91,8 @@ data class ProductEntity(
     val archived: Boolean,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    /** Other prices of the same item (e.g. a ₹10 and a ₹35 soap), paise, comma separated. */
+    @ColumnInfo(name = "extra_prices", defaultValue = "''") val extraPrices: String = "",
 )
 
 // ---- Query results ----------------------------------------------------------------------------

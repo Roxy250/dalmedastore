@@ -6,8 +6,10 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -21,16 +23,19 @@ import kotlinx.serialization.Serializable
  * user switches tabs. Detail screens are added inside the matching graph:
  *   Ledger tab: CustomerDetailRoute, AddEditCustomerRoute, EntryRoute, ReportsRoute
  *   Price list: products are edited in dialogs, no extra routes
+ *   Billing tab: NewBillRoute, BillViewRoute
  */
 
 // Graphs (one per tab)
 @Serializable object LedgerGraph
 @Serializable object PriceListGraph
+@Serializable object BillingGraph
 @Serializable object SettingsGraph
 
 // Tab start screens
 @Serializable object LedgerHomeRoute
 @Serializable object PriceListRoute
+@Serializable object BillingHomeRoute
 @Serializable object SettingsRoute
 
 // Customer screens (inside LedgerGraph)
@@ -50,6 +55,13 @@ import kotlinx.serialization.Serializable
 )
 
 @Serializable object ReportsRoute
+
+// Billing screens (inside BillingGraph)
+/** Make a new bill ([customerId] null = pick the customer on the form), or change the items of a saved one ([editBillId]). */
+@Serializable data class NewBillRoute(val customerId: String? = null, val editBillId: String? = null)
+
+/** A saved bill. [autoShare] = open the share sheet once, right after the bill was generated. */
+@Serializable data class BillViewRoute(val billId: String, val autoShare: Boolean = false)
 
 enum class TopLevelDestination(
     val graph: Any,
@@ -71,6 +83,11 @@ enum class TopLevelDestination(
         PriceListGraph, PriceListRoute, R.string.nav_price_list,
         Icons.AutoMirrored.Filled.List, Icons.AutoMirrored.Outlined.List,
         isGraph = { it.hasRoute<PriceListGraph>() }, isStart = { it.hasRoute<PriceListRoute>() },
+    ),
+    BILLING(
+        BillingGraph, BillingHomeRoute, R.string.nav_billing,
+        Icons.Filled.ShoppingCart, Icons.Outlined.ShoppingCart,
+        isGraph = { it.hasRoute<BillingGraph>() }, isStart = { it.hasRoute<BillingHomeRoute>() },
     ),
     SETTINGS(
         SettingsGraph, SettingsRoute, R.string.nav_settings,

@@ -3,6 +3,7 @@ package com.dalmeda.store.data.ledger
 import com.dalmeda.store.core.money.Money
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.Locale
 
 object LedgerMath {
 
@@ -67,6 +68,72 @@ object Quantity {
         if (whole.length > 4) return null
         val value = (whole.ifEmpty { "0" }.toLong() * ONE) + (frac.padEnd(3, '0').ifEmpty { "0" }.toLong())
         return if (value in 1..MAX) value else null
+    }
+
+    /**
+     * Like [parse], but also understands units typed after the number, so "500g", "250 ml", "1.5kg"
+     * work for a product priced per kg or per litre. The result is always in the product's own unit
+     * (milli-units): "500g" for a per-kg product is 500 (= 0.5 kg).
+     * Returns null for a unit that doesn't fit (e.g. "500g" for a per-piece product).
+     */
+    fun parseWithUnit(input: String, productUnit: String?): Long? {
+        val s = input.trim().lowercase(Locale.ROOT).replace(" ", "")
+        val suffix = listOf("kg", "ml", "g", "l").firstOrNull { s.endsWith(it) } ?: return parse(s)
+        val number = s.removeSuffix(suffix)
+        if (number.isEmpty() || number.count { it == '.' } > 1 || !number.all { it.isDigit() || it == '.' }) return null
+        val typed = baseFactor(suffix) ?: return null
+        val product = baseFactor(productUnit?.lowercase(Locale.ROOT) ?: return null) ?: return null
+        if (typed.first != product.first) return null // mass vs volume mismatch
+        val value = number.toBigDecimalOrNull() ?: return null
+        val milli = value.multiply(BigDecimal.valueOf(typed.second))
+            .multiply(BigDecimal.valueOf(ONE))
+            .divide(BigDecimal.valueOf(product.second), 0, RoundingMode.HALF_UP)
+        return if (milli.signum() > 0 && milli <= BigDecimal.valueOf(MAX)) milli.toLong() else null
+    }
+
+    /** True for units sold by weight or volume, where a customer buys part of a unit (0.5 kg, 250 ml). */
+    fun isMeasured(unit: String?): Boolean = unit?.lowercase(Locale.ROOT) in setOf("kg", "g", "l", "ml", "dozen")
+
+    /** One tap of "+" / "−": a quarter for kg and litre, 50 for g and ml, a half dozen, otherwise 1. */
+    fun stepFor(unit: String?): Long = when (unit?.lowercase(Locale.ROOT)) {
+        "kg", "l" -> 250L
+        "g", "ml" -> 50_000L
+        "dozen" -> 500L
+        else -> ONE
+    }
+
+    /** One-tap amounts shown for a product, as (label, quantity in the product's own unit, in milli). */
+    fun quickPicks(unit: String?): List<Pair<String, Long>> = when (unit?.lowercase(Locale.ROOT)) {
+        "kg" -> listOf("250 g" to 250L, "500 g" to 500L, "1 kg" to 1_000L, "2 kg" to 2_000L)
+        "l" -> listOf("250 ml" to 250L, "500 ml" to 500L, "1 L" to 1_000L, "2 L" to 2_000L)
+        "g" -> listOf("100 g" to 100_000L, "250 g" to 250_000L, "500 g" to 500_000L, "1 kg" to 1_000_000L)
+        "ml" -> listOf("100 ml" to 100_000L, "250 ml" to 250_000L, "500 ml" to 500_000L, "1 L" to 1_000_000L)
+        "dozen" -> listOf("½" to 500L, "1" to 1_000L, "2" to 2_000L)
+        else -> emptyList()
+    }
+
+    /** ("mass"/"volume", size relative to g / ml) */
+    private fun baseFactor(unit: String): Pair<String, Long>? = when (unit) {
+        "g" -> "mass" to 1L
+        "kg" -> "mass" to 1000L
+        "ml" -> "volume" to 1L
+        "l" -> "volume" to 1000L
+        else -> null
+    }
+
+    /**
+     * Quantity as printed on a bill, in the unit a shopkeeper would say it:
+     * 500 (kg) -> "500 g", 1500 (kg) -> "1.5 kg", 250 (L) -> "250 ml", 2000 (pc) -> "2 pcs".
+     */
+    fun display(milli: Long, unit: String?): String {
+        val u = unit?.trim().orEmpty()
+        return when (u.lowercase(Locale.ROOT)) {
+            "kg" -> if (milli < ONE) "$milli g" else "${format(milli)} kg"
+            "l" -> if (milli < ONE) "$milli ml" else "${format(milli)} L"
+            "pc" -> "${format(milli)} " + if (milli == ONE) "pc" else "pcs"
+            "" -> format(milli)
+            else -> "${format(milli)} $u"
+        }
     }
 
     /** 1500 -> "1.5", 2000 -> "2", 250 -> "0.25" */

@@ -47,9 +47,23 @@ data class DraftItem(
     val unitPrice: Money,
     val quantityText: String,
 ) {
-    val quantityMilli: Long? get() = Quantity.parse(quantityText)
+    val quantityMilli: Long? get() = Quantity.parseWithUnit(quantityText, unit)
     val lineTotal: Money? get() = quantityMilli?.let { Quantity.lineTotal(unitPrice, it) }
 }
+
+/** Adds [item], or adds its quantity to the line for the same product at the same price. */
+fun List<DraftItem>.plusMerged(item: DraftItem): List<DraftItem> {
+    val existing = item.productId?.let { id -> firstOrNull { it.productId == id && it.unitPrice == item.unitPrice } }
+        ?: return this + item
+    val q = (existing.quantityMilli ?: 0L) + (item.quantityMilli ?: 0L)
+    return map { if (it.key == existing.key) it.copy(quantityText = Quantity.format(minOf(q, Quantity.MAX))) else it }
+}
+
+/** Quantity already on the list per product (all prices together), for the "Added" tag in the picker. */
+fun List<DraftItem>.addedQuantities(): Map<String, Long> =
+    filter { it.productId != null && it.quantityMilli != null }
+        .groupBy { it.productId!! }
+        .mapValues { (_, lines) -> lines.sumOf { it.quantityMilli ?: 0L } }
 
 enum class EntryProblem { CUSTOMER_NOT_FOUND, ENTRY_NOT_FOUND, ALREADY_REVERSED }
 
@@ -91,9 +105,13 @@ class EntryViewModel(
     private val handle: SavedStateHandle,
     private val customers: CustomerRepository,
     private val ledger: LedgerRepository,
-    products: ProductRepository,
+    private val products: ProductRepository,
     private val time: TimeProvider,
+    settings: com.dalmeda.store.core.settings.AppSettings,
 ) : ViewModel() {
+
+    /** When the Price List is locked, items added on the fly are not saved into it. */
+    val priceListLocked: kotlinx.coroutines.flow.StateFlow<Boolean> = settings.priceListLocked
 
     private val route = handle.toRoute<EntryRoute>()
     private val correctsEntryId: String? = route.correctsEntryId
@@ -227,20 +245,25 @@ class EntryViewModel(
         _productCategory.value = categoryId
     }
 
-    /** Adds one of [product], or one more if it's already on the list. */
-    fun addProduct(product: Product) {
-        val existing = state.items.firstOrNull { it.productId == product.id }
-        val items = if (existing != null) {
-            val q = (existing.quantityMilli ?: 0L) + Quantity.ONE
-            state.items.map { if (it.key == existing.key) it.copy(quantityText = Quantity.format(minOf(q, Quantity.MAX))) else it }
-        } else {
-            state.items + DraftItem(UUID.randomUUID().toString(), product.id, product.name, product.unit, product.price, "1")
-        }
-        state = state.copy(items = items, itemsError = false, amountError = null)
+    /** Adds [quantityMilli] of [product] (one by default) at its current price; the same product and price merge into one line. */
+    fun addProduct(product: Product, quantityMilli: Long = Quantity.ONE) {
+        val line = DraftItem(UUID.randomUUID().toString(), product.id, product.name, product.unit, product.price, Quantity.format(quantityMilli))
+        state = state.copy(items = state.items.plusMerged(line), itemsError = false, amountError = null)
+    }
+
+    /** For an item that is not in the Price List. Called from the dialog, which stays open if this is invalid. */
+    suspend fun addCustomItem(name: String, price: String, unit: String?, quantity: String, saveToList: Boolean): CustomItemResult =
+        buildCustomItem(products, name, price, unit, quantity, saveToList)
+
+    fun onCustomItemAdded(item: DraftItem) {
+        // Show the whole list again, so the item just saved is visible in the picker.
+        _productQuery.value = ""
+        _productCategory.value = null
+        state = state.copy(items = state.items.plusMerged(item), itemsError = false, amountError = null)
     }
 
     fun setQuantityText(key: String, text: String) {
-        val filtered = text.filter { it.isDigit() || it == '.' }.take(8)
+        val filtered = text.filter { it.isDigit() || it == '.' || it.lowercaseChar() in "kgml " }.take(12)
         state = state.copy(items = state.items.map { if (it.key == key) it.copy(quantityText = filtered) else it }, itemsError = false)
     }
 
@@ -248,7 +271,8 @@ class EntryViewModel(
         val items = state.items.mapNotNull { item ->
             if (item.key != key) return@mapNotNull item
             val q = item.quantityMilli ?: Quantity.ONE
-            val next = if (up) q + Quantity.ONE else q - Quantity.ONE
+            val step = Quantity.stepFor(item.unit)
+            val next = if (up) q + step else q - step
             when {
                 next <= 0L -> null // stepping below 1 removes the line
                 else -> item.copy(quantityText = Quantity.format(minOf(next, Quantity.MAX)))

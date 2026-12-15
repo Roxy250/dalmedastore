@@ -1,5 +1,6 @@
 package com.dalmeda.store.feature.ledger
 
+import com.dalmeda.store.ui.i18n.appString
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,18 +78,18 @@ fun LedgerHomeScreen(
     Scaffold(
         topBar = {
             AppTopBar(
-                title = stringResource(R.string.app_name),
+                title = appString(R.string.app_name),
                 actions = {
                     IconButton(onClick = onOpenReports) {
-                        Icon(Icons.Filled.DateRange, contentDescription = stringResource(R.string.reports_title))
+                        Icon(Icons.Filled.DateRange, contentDescription = appString(R.string.reports_title))
                     }
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.cd_more_options))
+                            Icon(Icons.Filled.MoreVert, contentDescription = appString(R.string.cd_more_options))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.customer_add)) },
+                                text = { Text(appString(R.string.customer_add)) },
                                 leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
@@ -98,7 +98,7 @@ fun LedgerHomeScreen(
                             )
                             if (state.archivedCount > 0) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.customer_show_archived)) },
+                                    text = { Text(appString(R.string.customer_show_archived)) },
                                     trailingIcon = { Checkbox(checked = state.showArchived, onCheckedChange = null) },
                                     onClick = {
                                         viewModel.toggleShowArchived()
@@ -116,7 +116,7 @@ fun LedgerHomeScreen(
                 ExtendedFloatingActionButton(
                     onClick = onNewEntry,
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.entry_new)) },
+                    text = { Text(appString(R.string.entry_new)) },
                 )
             }
         },
@@ -130,16 +130,16 @@ fun LedgerHomeScreen(
                 state.isLoading -> Unit
                 !hasCustomers -> EmptyState(
                     icon = Icons.Filled.Person,
-                    title = stringResource(R.string.ledger_empty_title),
-                    body = stringResource(R.string.ledger_empty_body),
+                    title = appString(R.string.ledger_empty_title),
+                    body = appString(R.string.ledger_empty_body),
                     modifier = Modifier.weight(1f),
-                    action = { Button(onClick = onAddCustomer) { Text(stringResource(R.string.customer_add)) } },
+                    action = { Button(onClick = onAddCustomer) { Text(appString(R.string.customer_add)) } },
                 )
                 else -> {
                     SearchField(
                         query = query,
                         onQueryChange = viewModel::onQueryChange,
-                        placeholder = stringResource(R.string.search_customers_hint),
+                        placeholder = appString(R.string.search_customers_hint),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                     LazyColumn(
@@ -158,16 +158,16 @@ fun LedgerHomeScreen(
                                 FilterChip(
                                     selected = !state.onlyOwing,
                                     onClick = { viewModel.setOnlyOwing(false) },
-                                    label = { Text(stringResource(R.string.filter_all)) },
+                                    label = { Text(appString(R.string.filter_all)) },
                                 )
                                 FilterChip(
                                     selected = state.onlyOwing,
                                     onClick = { viewModel.setOnlyOwing(true) },
-                                    label = { Text(stringResource(R.string.filter_owing)) },
+                                    label = { Text(appString(R.string.filter_owing)) },
                                 )
                                 Text(
-                                    text = if (state.customers.size == 1) stringResource(R.string.customer_count_one)
-                                    else stringResource(R.string.customer_count_many, state.customers.size),
+                                    text = if (state.customers.size == 1) appString(R.string.customer_count_one)
+                                    else appString(R.string.customer_count_many, state.customers.size),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(start = 4.dp),
@@ -178,9 +178,9 @@ fun LedgerHomeScreen(
                             item(key = "none") {
                                 EmptyState(
                                     icon = Icons.Filled.Search,
-                                    title = stringResource(R.string.customer_no_results_title),
-                                    body = if (query.isNotBlank()) stringResource(R.string.customer_no_results_body, query.trim())
-                                    else stringResource(R.string.filter_owing_none),
+                                    title = appString(R.string.customer_no_results_title),
+                                    body = if (query.isNotBlank()) appString(R.string.customer_no_results_body, query.trim())
+                                    else appString(R.string.filter_owing_none),
                                 )
                             }
                         }
@@ -208,7 +208,7 @@ private fun DashboardCard(dashboard: DashboardSummary, onClick: () -> Unit) {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                stringResource(R.string.dash_total_outstanding),
+                appString(R.string.dash_total_outstanding),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -218,21 +218,21 @@ private fun DashboardCard(dashboard: DashboardSummary, onClick: () -> Unit) {
                 color = if (out.totalOutstanding.isPositive) ledger.credit else MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                (if (out.customersOwing == 1) stringResource(R.string.dash_customers_owe_one)
-                else stringResource(R.string.dash_customers_owe_many, out.customersOwing)) +
-                    (if (out.customersInAdvance > 0) " · " + stringResource(R.string.dash_advance, out.totalAdvance.format()) else ""),
+                (if (out.customersOwing == 1) appString(R.string.dash_customers_owe_one)
+                else appString(R.string.dash_customers_owe_many, out.customersOwing)) +
+                    (if (out.customersInAdvance > 0) " · " + appString(R.string.dash_advance, out.totalAdvance.format()) else ""),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Row(Modifier.fillMaxWidth()) {
                 TodayFigure(
-                    label = stringResource(R.string.dash_credit_today),
+                    label = appString(R.string.dash_credit_today),
                     count = dashboard.today.creditCount,
                     modifier = Modifier.weight(1f),
                 ) { AmountText(dashboard.today.creditTotal, AmountKind.CREDIT) }
                 TodayFigure(
-                    label = stringResource(R.string.dash_received_today),
+                    label = appString(R.string.dash_received_today),
                     count = dashboard.today.paymentCount,
                     modifier = Modifier.weight(1f),
                 ) { AmountText(dashboard.today.paymentTotal, AmountKind.PAYMENT) }
@@ -247,7 +247,7 @@ private fun TodayFigure(label: String, count: Int, modifier: Modifier, amount: @
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         amount()
         Text(
-            if (count == 1) stringResource(R.string.entries_one) else stringResource(R.string.entries_many, count),
+            if (count == 1) appString(R.string.entries_one) else appString(R.string.entries_many, count),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -269,7 +269,7 @@ private fun CustomerRow(summary: CustomerSummary, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(customer.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                customer.phoneDisplay ?: stringResource(R.string.customer_no_phone),
+                customer.phoneDisplay ?: appString(R.string.customer_no_phone),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -279,7 +279,7 @@ private fun CustomerRow(summary: CustomerSummary, onClick: () -> Unit) {
             if (customer.archived) {
                 Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     Text(
-                        stringResource(R.string.customer_archived_tag),
+                        appString(R.string.customer_archived_tag),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )

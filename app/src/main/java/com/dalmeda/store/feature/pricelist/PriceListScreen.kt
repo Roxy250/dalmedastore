@@ -1,7 +1,9 @@
 package com.dalmeda.store.feature.pricelist
 
+import com.dalmeda.store.ui.i18n.appString
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,7 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -70,32 +71,46 @@ fun PriceListScreen(
     val selected by viewModel.selectedCategory.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val products by viewModel.products.collectAsStateWithLifecycle()
+    val locked by viewModel.locked.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
     var manageCategories by rememberSaveable { mutableStateOf(false) }
+    var confirmUnlock by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             AppTopBar(
-                title = stringResource(R.string.price_list_title),
+                title = appString(R.string.price_list_title),
                 actions = {
                     IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.cd_more))
+                        Icon(Icons.Filled.MoreVert, contentDescription = appString(R.string.cd_more))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.categories_manage)) },
-                            onClick = { menuOpen = false; manageCategories = true },
+                            text = { Text(appString(if (locked) R.string.lock_list_unlock else R.string.lock_list_lock)) },
+                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                if (locked) confirmUnlock = true else viewModel.setLocked(true)
+                            },
                         )
+                        if (!locked) {
+                            DropdownMenuItem(
+                                text = { Text(appString(R.string.categories_manage)) },
+                                onClick = { menuOpen = false; manageCategories = true },
+                            )
+                        }
                     }
                 },
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = viewModel::startAdd,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.product_add)) },
-            )
+            if (!locked) {
+                ExtendedFloatingActionButton(
+                    onClick = viewModel::startAdd,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(appString(R.string.product_add)) },
+                )
+            }
         },
     ) { padding ->
         Column(
@@ -106,7 +121,7 @@ fun PriceListScreen(
             SearchField(
                 query = query,
                 onQueryChange = viewModel::onQueryChange,
-                placeholder = stringResource(R.string.search_products_hint),
+                placeholder = appString(R.string.search_products_hint),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             if (categories.isNotEmpty()) {
@@ -117,10 +132,10 @@ fun PriceListScreen(
                 list == null -> Unit
                 list.isEmpty() -> EmptyState(
                     icon = Icons.Filled.ShoppingCart,
-                    title = stringResource(
+                    title = appString(
                         if (query.isNotBlank() || selected != null) R.string.products_none_found else R.string.products_empty_title
                     ),
-                    body = if (query.isNotBlank() || selected != null) "" else stringResource(R.string.products_empty_body),
+                    body = if (query.isNotBlank() || selected != null) "" else appString(R.string.products_empty_body),
                 )
                 else -> {
                     val categoryNames = categories.associate { it.id to it.name }
@@ -129,7 +144,7 @@ fun PriceListScreen(
                             ProductRow(
                                 product = product,
                                 categoryName = if (selected == null) product.categoryId?.let(categoryNames::get) else null,
-                                onClick = { viewModel.startEdit(product) },
+                                onClick = if (locked) null else ({ viewModel.startEdit(product) }),
                             )
                             HorizontalDivider(Modifier.padding(start = 16.dp))
                         }
@@ -137,6 +152,16 @@ fun PriceListScreen(
                 }
             }
         }
+    }
+
+    if (confirmUnlock) {
+        AlertDialog(
+            onDismissRequest = { confirmUnlock = false },
+            title = { Text(appString(R.string.lock_list_unlock_title)) },
+            text = { Text(appString(R.string.lock_list_unlock_body)) },
+            confirmButton = { TextButton(onClick = { confirmUnlock = false; viewModel.setLocked(false) }) { Text(appString(R.string.lock_list_unlock)) } },
+            dismissButton = { TextButton(onClick = { confirmUnlock = false }) { Text(appString(R.string.action_cancel)) } },
+        )
     }
 
     viewModel.form?.let { form ->
@@ -150,8 +175,8 @@ fun PriceListScreen(
     if (viewModel.actionFailed) {
         AlertDialog(
             onDismissRequest = viewModel::dismissActionFailed,
-            text = { Text(stringResource(R.string.error_action_failed)) },
-            confirmButton = { TextButton(onClick = viewModel::dismissActionFailed) { Text(stringResource(R.string.action_close)) } },
+            text = { Text(appString(R.string.error_action_failed)) },
+            confirmButton = { TextButton(onClick = viewModel::dismissActionFailed) { Text(appString(R.string.action_close)) } },
         )
     }
 }
@@ -165,7 +190,7 @@ fun CategoryChips(categories: List<Category>, selected: String?, onSelect: (Stri
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.filter_all)) })
+        FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(appString(R.string.filter_all)) })
         categories.forEach { c ->
             FilterChip(selected = selected == c.id, onClick = { onSelect(c.id) }, label = { Text(c.name) })
         }
@@ -173,11 +198,11 @@ fun CategoryChips(categories: List<Category>, selected: String?, onSelect: (Stri
 }
 
 @Composable
-private fun ProductRow(product: Product, categoryName: String?, onClick: () -> Unit) {
+private fun ProductRow(product: Product, categoryName: String?, onClick: (() -> Unit)?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = onClick != null, onClick = onClick ?: {})
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -187,10 +212,19 @@ private fun ProductRow(product: Product, categoryName: String?, onClick: () -> U
                 Text(categoryName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text(
-            product.price.format() + (product.unit?.let { " / $it" } ?: ""),
-            style = AmountTextStyle,
-        )
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                product.price.format() + (product.unit?.let { " / $it" } ?: ""),
+                style = AmountTextStyle,
+            )
+            if (product.extraPrices.isNotEmpty()) {
+                Text(
+                    appString(R.string.product_more_prices, product.extraPrices.size),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -198,21 +232,51 @@ private fun ProductRow(product: Product, categoryName: String?, onClick: () -> U
 private fun ProductDialog(form: ProductForm, categories: List<Category>, viewModel: PriceListViewModel) {
     var confirmRemove by remember(form.id) { mutableStateOf(false) }
     var categoryMenu by remember { mutableStateOf(false) }
+    var newCategoryName by remember { mutableStateOf<String?>(null) }
 
     if (confirmRemove && form.id != null) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text(stringResource(R.string.product_remove_title)) },
-            text = { Text(stringResource(R.string.product_remove_body, form.name)) },
-            confirmButton = { TextButton(onClick = { viewModel.removeProduct(form.id) }) { Text(stringResource(R.string.action_remove)) } },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.action_cancel)) } },
+            title = { Text(appString(R.string.product_remove_title)) },
+            text = { Text(appString(R.string.product_remove_body, form.name)) },
+            confirmButton = { TextButton(onClick = { viewModel.removeProduct(form.id) }) { Text(appString(R.string.action_remove)) } },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(appString(R.string.action_cancel)) } },
         )
         return
     }
 
+    newCategoryName?.let { typed ->
+        val done = { viewModel.clearCategoryError(); newCategoryName = null }
+        AlertDialog(
+            onDismissRequest = done,
+            title = { Text(appString(R.string.category_add)) },
+            text = {
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { newCategoryName = it.take(ProductRules.MAX_CATEGORY); viewModel.clearCategoryError() },
+                    label = { Text(appString(R.string.field_category_name)) },
+                    isError = viewModel.categoryError != null,
+                    supportingText = {
+                        when (viewModel.categoryError) {
+                            CategoryError.INVALID -> Text(appString(R.string.error_name_required))
+                            CategoryError.DUPLICATE -> Text(appString(R.string.error_category_duplicate))
+                            null -> Unit
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.addCategoryAndSelect(typed) { newCategoryName = null } }) { Text(appString(R.string.action_save)) }
+            },
+            dismissButton = { TextButton(onClick = done) { Text(appString(R.string.action_cancel)) } },
+        )
+    }
+
     AlertDialog(
         onDismissRequest = viewModel::cancelForm,
-        title = { Text(stringResource(if (form.id == null) R.string.product_add else R.string.product_edit)) },
+        title = { Text(appString(if (form.id == null) R.string.product_add else R.string.product_edit)) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -221,12 +285,12 @@ private fun ProductDialog(form: ProductForm, categories: List<Category>, viewMod
                 OutlinedTextField(
                     value = form.name,
                     onValueChange = { v -> viewModel.updateForm { it.copy(name = v.take(ProductRules.MAX_NAME + 5)) } },
-                    label = { Text(stringResource(R.string.field_product_name)) },
+                    label = { Text(appString(R.string.field_product_name)) },
                     isError = form.errors.name != null,
                     supportingText = {
                         form.errors.name?.let {
                             Text(
-                                stringResource(
+                                appString(
                                     when (it) {
                                         ProductNameError.REQUIRED -> R.string.error_name_required
                                         ProductNameError.TOO_LONG -> R.string.error_name_too_long
@@ -243,13 +307,13 @@ private fun ProductDialog(form: ProductForm, categories: List<Category>, viewMod
                 OutlinedTextField(
                     value = form.price,
                     onValueChange = { v -> viewModel.updateForm { it.copy(price = v.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12)) } },
-                    label = { Text(stringResource(R.string.field_price)) },
+                    label = { Text(appString(R.string.field_price)) },
                     prefix = { Text("₹ ") },
                     isError = form.errors.price != null,
                     supportingText = {
                         form.errors.price?.let {
                             Text(
-                                stringResource(
+                                appString(
                                     when (it) {
                                         ProductPriceError.REQUIRED -> R.string.error_amount_required
                                         ProductPriceError.INVALID -> R.string.error_amount_invalid
@@ -264,9 +328,22 @@ private fun ProductDialog(form: ProductForm, categories: List<Category>, viewMod
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
+                    value = form.extraPrices,
+                    onValueChange = { v -> viewModel.updateForm { it.copy(extraPrices = v.filter { c -> c.isDigit() || c == '.' || c == ',' || c == ' ' }.take(40)) } },
+                    label = { Text(appString(R.string.field_extra_prices)) },
+                    prefix = { Text("₹ ") },
+                    isError = form.errors.extraPrices,
+                    supportingText = {
+                        Text(appString(if (form.errors.extraPrices) R.string.error_extra_prices else R.string.field_extra_prices_help))
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
                     value = form.unit,
                     onValueChange = { v -> viewModel.updateForm { it.copy(unit = v.take(ProductRules.MAX_UNIT)) } },
-                    label = { Text(stringResource(R.string.field_unit)) },
+                    label = { Text(appString(R.string.field_unit)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -284,14 +361,14 @@ private fun ProductDialog(form: ProductForm, categories: List<Category>, viewMod
                 }
                 // Category
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.field_category), modifier = Modifier.weight(1f))
+                    Text(appString(R.string.field_category), modifier = Modifier.weight(1f))
                     Column {
                         TextButton(onClick = { categoryMenu = true }) {
-                            Text(categories.firstOrNull { it.id == form.categoryId }?.name ?: stringResource(R.string.category_none))
+                            Text(categories.firstOrNull { it.id == form.categoryId }?.name ?: appString(R.string.category_none))
                         }
                         DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.category_none)) },
+                                text = { Text(appString(R.string.category_none)) },
                                 onClick = { categoryMenu = false; viewModel.updateForm { it.copy(categoryId = null) } },
                             )
                             categories.forEach { c ->
@@ -300,21 +377,27 @@ private fun ProductDialog(form: ProductForm, categories: List<Category>, viewMod
                                     onClick = { categoryMenu = false; viewModel.updateForm { it.copy(categoryId = c.id) } },
                                 )
                             }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(appString(R.string.category_add_new), color = MaterialTheme.colorScheme.primary) },
+                                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = { categoryMenu = false; newCategoryName = "" },
+                            )
                         }
                     }
                 }
                 if (form.id != null) {
                     TextButton(onClick = { confirmRemove = true }) {
                         Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                        Text(" " + stringResource(R.string.product_remove_title), color = MaterialTheme.colorScheme.error)
+                        Text(" " + appString(R.string.product_remove_title), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = viewModel::saveForm, enabled = !form.isSaving) { Text(stringResource(R.string.action_save)) }
+            TextButton(onClick = viewModel::saveForm, enabled = !form.isSaving) { Text(appString(R.string.action_save)) }
         },
-        dismissButton = { TextButton(onClick = viewModel::cancelForm) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = viewModel::cancelForm) { Text(appString(R.string.action_cancel)) } },
     )
 }
 
@@ -329,12 +412,12 @@ private fun CategoriesDialog(categories: List<Category>, viewModel: PriceListVie
     if (target != null) {
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text(stringResource(R.string.category_remove_title)) },
-            text = { Text(stringResource(R.string.category_remove_body, target.name)) },
+            title = { Text(appString(R.string.category_remove_title)) },
+            text = { Text(appString(R.string.category_remove_body, target.name)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.removeCategory(target.id); removing = null }) { Text(stringResource(R.string.action_remove)) }
+                TextButton(onClick = { viewModel.removeCategory(target.id); removing = null }) { Text(appString(R.string.action_remove)) }
             },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.action_cancel)) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(appString(R.string.action_cancel)) } },
         )
         return
     }
@@ -344,17 +427,17 @@ private fun CategoriesDialog(categories: List<Category>, viewModel: PriceListVie
         val done = { editing = null; text = "" }
         AlertDialog(
             onDismissRequest = { viewModel.clearCategoryError(); done() },
-            title = { Text(stringResource(if (edit.isEmpty()) R.string.category_add else R.string.category_rename)) },
+            title = { Text(appString(if (edit.isEmpty()) R.string.category_add else R.string.category_rename)) },
             text = {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(ProductRules.MAX_CATEGORY); viewModel.clearCategoryError() },
-                    label = { Text(stringResource(R.string.field_category_name)) },
+                    label = { Text(appString(R.string.field_category_name)) },
                     isError = viewModel.categoryError != null,
                     supportingText = {
                         when (viewModel.categoryError) {
-                            CategoryError.INVALID -> Text(stringResource(R.string.error_name_required))
-                            CategoryError.DUPLICATE -> Text(stringResource(R.string.error_category_duplicate))
+                            CategoryError.INVALID -> Text(appString(R.string.error_name_required))
+                            CategoryError.DUPLICATE -> Text(appString(R.string.error_category_duplicate))
                             null -> Unit
                         }
                     },
@@ -365,37 +448,37 @@ private fun CategoriesDialog(categories: List<Category>, viewModel: PriceListVie
             confirmButton = {
                 TextButton(onClick = {
                     if (edit.isEmpty()) viewModel.addCategory(text, done) else viewModel.renameCategory(edit, text, done)
-                }) { Text(stringResource(R.string.action_save)) }
+                }) { Text(appString(R.string.action_save)) }
             },
-            dismissButton = { TextButton(onClick = { viewModel.clearCategoryError(); done() }) { Text(stringResource(R.string.action_cancel)) } },
+            dismissButton = { TextButton(onClick = { viewModel.clearCategoryError(); done() }) { Text(appString(R.string.action_cancel)) } },
         )
         return
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.categories_manage)) },
+        title = { Text(appString(R.string.categories_manage)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (categories.isEmpty()) {
-                    Text(stringResource(R.string.categories_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(appString(R.string.categories_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 categories.forEach { c ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(c.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         IconButton(onClick = { text = c.name; editing = c.id }) {
-                            Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.category_rename))
+                            Icon(Icons.Filled.Edit, contentDescription = appString(R.string.category_rename))
                         }
                         IconButton(onClick = { removing = c }) {
-                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_remove))
+                            Icon(Icons.Filled.Delete, contentDescription = appString(R.string.action_remove))
                         }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { text = ""; editing = "" }) { Text(stringResource(R.string.category_add)) }
+            TextButton(onClick = { text = ""; editing = "" }) { Text(appString(R.string.category_add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(appString(R.string.action_close)) } },
     )
 }

@@ -55,6 +55,48 @@ class MigrationTest {
         helper.runMigrationsAndValidate(TEST_DB, 3, true, *Migrations.ALL).close()
     }
 
+    @Test
+    fun migrate_3_to_4_adds_bill_tables_and_keeps_customers() {
+        helper.createDatabase(TEST_DB, 3).apply {
+            execSQL(
+                "INSERT INTO customers (id, name, name_normalized, phone, address, notes, photo_file, created_at, updated_at, archived, aadhaar) " +
+                    "VALUES ('c1', 'Ravi', 'ravi', NULL, NULL, NULL, NULL, 1, 1, 0, NULL)"
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(TEST_DB, 4, true, Migrations.MIGRATION_3_4)
+        db.query("SELECT COUNT(*) FROM customers").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(1, c.getInt(0))
+        }
+        db.query("SELECT COUNT(*) FROM bills").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
+        }
+    }
+
+    @Test
+    fun migrate_4_to_5_adds_bill_columns() {
+        helper.createDatabase(TEST_DB, 4).close()
+        val db = helper.runMigrationsAndValidate(TEST_DB, 5, true, Migrations.MIGRATION_4_5)
+        db.query("SELECT updated_at, deleted_at, pay_upi, pay_note, pay_qr_file FROM bills").use { c ->
+            assertEquals(5, c.columnCount)
+        }
+    }
+
+    @Test
+    fun migrate_5_to_6_adds_extra_prices() {
+        helper.createDatabase(TEST_DB, 5).close()
+        val db = helper.runMigrationsAndValidate(TEST_DB, 6, true, Migrations.MIGRATION_5_6)
+        db.query("SELECT extra_prices FROM products").use { c -> assertEquals(1, c.columnCount) }
+    }
+
+    @Test
+    fun migrate_1_to_6_in_one_go() {
+        helper.createDatabase(TEST_DB, 1).close()
+        helper.runMigrationsAndValidate(TEST_DB, 6, true, *Migrations.ALL).close()
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

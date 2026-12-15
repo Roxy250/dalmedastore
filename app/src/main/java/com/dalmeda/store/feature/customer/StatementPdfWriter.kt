@@ -4,10 +4,10 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import com.dalmeda.store.R
 import com.dalmeda.store.core.money.Money
+import com.dalmeda.store.core.pdf.PdfFonts
 import com.dalmeda.store.core.time.TimeFormat
 import com.dalmeda.store.data.customer.Customer
 import com.dalmeda.store.data.ledger.EntryType
@@ -25,6 +25,8 @@ import java.time.ZoneId
  * entries that count, oldest first, with a running balance.
  */
 class StatementPdfWriter(private val context: Context) {
+
+    private val fonts by lazy { PdfFonts(context) }
 
     suspend fun write(customer: Customer, statement: Statement, zone: ZoneId, now: Long): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "statements").apply { mkdirs() }
@@ -184,7 +186,7 @@ class StatementPdfWriter(private val context: Context) {
         private fun paint(size: Float, bold: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size
             color = Color.BLACK
-            typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            typeface = if (bold) fonts.bold else fonts.regular
         }
     }
 }
