@@ -46,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -228,8 +227,9 @@ fun BillViewScreen(
 /** The slim receipt, shown at a phone-friendly width on a white card. */
 @Composable
 private fun ReceiptPreview(file: File) {
-    val image by produceState<Bitmap?>(initialValue = null, file) {
-        value = withContext(Dispatchers.IO) { android.graphics.BitmapFactory.decodeFile(file.path) }
+    var image by remember(file) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(file) {
+        image = withContext(Dispatchers.IO) { android.graphics.BitmapFactory.decodeFile(file.path) }
     }
     val bmp = image
     if (bmp == null) {
@@ -253,8 +253,9 @@ private fun ReceiptPreview(file: File) {
 private fun PdfPages(file: File) {
     val density = LocalDensity.current
     val widthPx = with(density) { (LocalConfiguration.current.screenWidthDp.dp - 24.dp).roundToPx() }.coerceIn(300, 1400)
-    val pages by produceState<List<Bitmap>?>(initialValue = null, file, widthPx) {
-        value = withContext(Dispatchers.IO) { renderPages(file, widthPx) }
+    var pages by remember(file, widthPx) { mutableStateOf<List<Bitmap>?>(null) }
+    LaunchedEffect(file, widthPx) {
+        pages = withContext(Dispatchers.IO) { renderPages(file, widthPx) }
     }
     val list = pages
     if (list == null) {
