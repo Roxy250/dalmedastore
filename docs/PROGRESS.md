@@ -113,4 +113,12 @@ by picking them; open Reports (calendar icon on Ledger) and share today's summar
 - [ ] Supabase project, auth, RLS; sync columns; WorkManager sync; pending indicator
 
 ## Phase 8 — Security & polish
-- [ ] PIN / biometric lock, performance pass, accessibility, remove build-status card, release signing
+- [ ] PIN / biometric lock, performance pass, accessibility, release signing
+
+## Update 0.9.0 (not compiled in the authoring environment — build in Android Studio)
+- Billing: typing a name and pressing Enter adds a new customer instantly, only when nothing matches; an exact existing name selects that customer. "+ Add customer" opens the form pre-filled. Toast confirms.
+- Product picker is now a non-modal panel: half height below the "add to credit" card, full screen on swipe up or when search is tapped. Opening is delayed ~320 ms after choosing a customer so the keyboard and form settle first.
+- Quick-add unknown item (name, optional quantity, price for the line); saved to the Price List without a unit.
+- Customer form: centred photo with tap menu (take / gallery / remove); only the bottom Save button.
+- Settings: shop profile card on top, Theme (Light / Dark / AMOLED), Language and Bill format as toggles, small version text at the bottom, build-status card removed.
+- Next (0.10.0): product variants with optional barcodes (DB v8), barcode lookup in billing; scanner trial app first.

@@ -41,7 +41,8 @@ import kotlinx.serialization.Serializable
 // Customer screens (inside LedgerGraph)
 @Serializable data class CustomerDetailRoute(val customerId: String)
 /** [customerId] null = register a new customer. */
-@Serializable data class AddEditCustomerRoute(val customerId: String? = null)
+/** [prefill]: text typed in a customer search; goes into the name (or the mobile box if it is only digits). */
+@Serializable data class AddEditCustomerRoute(val customerId: String? = null, val prefill: String? = null)
 
 /**
  * Give credit / receive payment.

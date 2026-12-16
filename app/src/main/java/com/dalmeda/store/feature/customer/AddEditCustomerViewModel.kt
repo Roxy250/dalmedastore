@@ -66,7 +66,8 @@ class AddEditCustomerViewModel(
     private val photoStore: PhotoStore,
 ) : ViewModel() {
 
-    private val customerId: String? = handle.toRoute<AddEditCustomerRoute>().customerId
+    private val route = handle.toRoute<AddEditCustomerRoute>()
+    private val customerId: String? = route.customerId
 
     var state by mutableStateOf(AddEditCustomerUiState(isEdit = customerId != null, isLoading = true))
         private set
@@ -110,10 +111,12 @@ class AddEditCustomerViewModel(
                     photo = photo,
                 )
             } else {
+                val typed = route.prefill?.trim().orEmpty()
+                val typedIsNumber = typed.isNotEmpty() && typed.none { it.isLetter() }
                 state.copy(
                     isLoading = false,
-                    name = originalInput.name,
-                    phone = originalInput.phone,
+                    name = if (typed.isNotEmpty() && !typedIsNumber) CustomerName.clean(typed).take(CustomerName.MAX_LENGTH) else originalInput.name,
+                    phone = if (typedIsNumber) PhoneNumber.typing(typed) else originalInput.phone,
                     address = originalInput.address,
                     notes = originalInput.notes,
                     aadhaar = originalInput.aadhaar,

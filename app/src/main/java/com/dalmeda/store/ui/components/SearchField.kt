@@ -26,6 +26,8 @@ fun SearchField(
     onQueryChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    /** Called when the keyboard's search/enter key is pressed. Default: just hide the keyboard. */
+    onSearch: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     OutlinedTextField(
@@ -44,6 +46,6 @@ fun SearchField(
         singleLine = true,
         shape = RoundedCornerShape(14.dp),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        keyboardActions = KeyboardActions(onSearch = { if (onSearch != null) onSearch() else focusManager.clearFocus() }),
     )
 }

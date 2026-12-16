@@ -1,5 +1,7 @@
 package com.dalmeda.store.feature.entry
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import android.widget.Toast
 import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.ui.i18n.appString
 import android.app.DatePickerDialog
@@ -86,12 +88,20 @@ import java.time.ZoneId
 @Composable
 fun EntryScreen(
     onDone: () -> Unit,
-    onAddCustomer: () -> Unit,
+    onAddCustomer: (String) -> Unit,
     viewModel: EntryViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state = viewModel.state
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var customName by rememberSaveable { mutableStateOf<String?>(null) }
+    val addedContext = LocalContext.current
+    val addedText = viewModel.customerAddedName?.let { appString(R.string.customer_added_toast, it) }
+    LaunchedEffect(addedText) {
+        if (addedText != null) {
+            Toast.makeText(addedContext, addedText, Toast.LENGTH_LONG).show()
+            viewModel.clearCustomerAdded()
+        }
+    }
 
     LaunchedEffect(state.saved) {
         if (state.saved) onDone()
@@ -130,43 +140,44 @@ fun EntryScreen(
                 onSelect = viewModel::selectCustomer,
                 showError = state.customerError,
                 onAddCustomer = onAddCustomer,
+                onQuickAdd = viewModel::quickAddCustomer,
                 modifier = Modifier.padding(padding),
             )
-            else -> EntryForm(
-                state = state,
-                viewModel = viewModel,
-                onOpenPicker = { showPicker = true },
-                modifier = Modifier.padding(padding),
-            )
+            else -> BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+                EntryForm(
+                    state = state,
+                    viewModel = viewModel,
+                    onOpenPicker = { showPicker = true },
+                )
+                val query by viewModel.productQuery.collectAsStateWithLifecycle()
+                val category by viewModel.productCategory.collectAsStateWithLifecycle()
+                val categories by viewModel.categories.collectAsStateWithLifecycle()
+                val products by viewModel.productResults.collectAsStateWithLifecycle()
+                ProductPickerPanel(
+                    visible = showPicker,
+                    containerHeight = maxHeight,
+                    partialHeight = maxHeight * 0.55f,
+                    query = query,
+                    onQueryChange = viewModel::onProductQueryChange,
+                    categories = categories,
+                    selectedCategory = category,
+                    onCategoryChange = viewModel::onProductCategoryChange,
+                    products = products,
+                    addedQuantities = state.items.addedQuantities(),
+                    onPick = { product, milli -> viewModel.addProduct(product, milli) },
+                    onAddCustom = { customName = it },
+                    onDismiss = { showPicker = false },
+                )
+            }
         }
     }
 
     customName?.let { initial ->
         CustomItemDialog(
             initialName = initial,
-            canSaveToList = true,
             onSubmit = viewModel::addCustomItem,
             onAdded = { item -> viewModel.onCustomItemAdded(item); customName = null },
             onDismiss = { customName = null },
-        )
-    }
-
-    if (showPicker) {
-        val query by viewModel.productQuery.collectAsStateWithLifecycle()
-        val category by viewModel.productCategory.collectAsStateWithLifecycle()
-        val categories by viewModel.categories.collectAsStateWithLifecycle()
-        val products by viewModel.productResults.collectAsStateWithLifecycle()
-        ProductPickerSheet(
-            query = query,
-            onQueryChange = viewModel::onProductQueryChange,
-            categories = categories,
-            selectedCategory = category,
-            onCategoryChange = viewModel::onProductCategoryChange,
-            products = products,
-            addedQuantities = state.items.addedQuantities(),
-            onPick = { product, milli -> viewModel.addProduct(product, milli) },
-            onAddCustom = { customName = it },
-            onDismiss = { showPicker = false },
         )
     }
 
@@ -209,10 +220,14 @@ fun CustomerPicker(
     results: List<CustomerSummary>,
     onSelect: (CustomerSummary) -> Unit,
     showError: Boolean,
-    onAddCustomer: () -> Unit,
+    onAddCustomer: (String) -> Unit,
+    onQuickAdd: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focus = remember { FocusRequester() }
+    val typed = query.trim()
+    // Enter creates a customer only when nothing matches the typed name, so the wrong person is never picked.
+    val canQuickAdd = typed.any { it.isLetter() } && results.isEmpty()
 
     Column(
         modifier
@@ -229,6 +244,7 @@ fun CustomerPicker(
             query = query,
             onQueryChange = onQueryChange,
             placeholder = appString(R.string.search_customers_hint),
+            onSearch = { if (canQuickAdd) onQuickAdd(typed) },
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .focusRequester(focus),
@@ -243,7 +259,14 @@ fun CustomerPicker(
                 PickerRow(summary, onClick = { onSelect(summary) })
                 HorizontalDivider(Modifier.padding(start = 72.dp))
             }
-            TextButton(onClick = onAddCustomer, modifier = Modifier.padding(8.dp)) {
+            if (typed.any { it.isLetter() }) {
+                TextButton(onClick = { onQuickAdd(typed) }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(appString(R.string.customer_quick_add, typed))
+                }
+            }
+            TextButton(onClick = { onAddCustomer(typed) }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text(appString(R.string.customer_add))

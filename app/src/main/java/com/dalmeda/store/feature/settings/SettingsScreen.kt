@@ -13,6 +13,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.CircleShape
+import com.dalmeda.store.core.settings.ThemeMode
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -94,91 +102,107 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SettingsSection(appString(R.string.settings_section_language)) {
-                LanguageRow("English", language == AppLanguage.ENGLISH) { viewModel.setLanguage(AppLanguage.ENGLISH) }
-                HorizontalDivider()
-                LanguageRow("ಕನ್ನಡ (Kannada)", language == AppLanguage.KANNADA) { viewModel.setLanguage(AppLanguage.KANNADA) }
-                HorizontalDivider()
-                Text(
-                    appString(R.string.settings_language_help),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 10.dp),
-                )
-            }
+            ShopProfileCard(shop, onEdit = viewModel::startEditShop)
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val billFormat by viewModel.billFormat.collectAsStateWithLifecycle()
-            SettingsSection(appString(R.string.settings_section_bill_format)) {
-                LanguageRow(appString(R.string.bill_format_pdf), billFormat == BillFormat.PDF) { viewModel.setBillFormat(BillFormat.PDF) }
-                HorizontalDivider()
-                LanguageRow(appString(R.string.bill_format_receipt), billFormat == BillFormat.RECEIPT) { viewModel.setBillFormat(BillFormat.RECEIPT) }
-                HorizontalDivider()
-                Text(
-                    appString(R.string.bill_format_help),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 10.dp),
+            SettingsSection(appString(R.string.settings_section_appearance)) {
+                ToggleRow(
+                    title = appString(R.string.settings_theme),
+                    options = listOf(
+                        appString(R.string.theme_light) to (themeMode == ThemeMode.LIGHT),
+                        appString(R.string.theme_dark) to (themeMode == ThemeMode.DARK),
+                        appString(R.string.theme_amoled) to (themeMode == ThemeMode.AMOLED),
+                    ),
+                    onSelect = { viewModel.setThemeMode(ThemeMode.entries[it]) },
                 )
-            }
-            SettingsSection(appString(R.string.settings_section_shop)) {
-                Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(shop.name, style = MaterialTheme.typography.titleMedium)
-                    if (shop.address.isNotBlank()) Text(shop.address, style = MaterialTheme.typography.bodyMedium)
-                    if (shop.address2.isNotBlank()) Text(shop.address2, style = MaterialTheme.typography.bodyMedium)
-                    if (shop.phone.isNotBlank()) Text(appString(R.string.shop_mobile_line, shop.phoneDisplay), style = MaterialTheme.typography.bodyMedium)
-                    if (shop.email.isNotBlank()) Text(shop.email, style = MaterialTheme.typography.bodyMedium)
-                    if (shop.upiId.isNotBlank()) Text(stringResourceUpi(shop.upiId), style = MaterialTheme.typography.bodyMedium)
-                    if (shop.payQrFile.isNotBlank()) Text(appString(R.string.shop_qr_added), style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        appString(R.string.shop_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                    TextButton(onClick = viewModel::startEditShop) { Text(appString(R.string.action_edit)) }
-                }
+                HorizontalDivider()
+                ToggleRow(
+                    title = appString(R.string.settings_section_language),
+                    options = listOf("English" to (language == AppLanguage.ENGLISH), "ಕನ್ನಡ" to (language == AppLanguage.KANNADA)),
+                    onSelect = { viewModel.setLanguage(if (it == 0) AppLanguage.ENGLISH else AppLanguage.KANNADA) },
+                    help = appString(R.string.settings_language_help),
+                )
+                HorizontalDivider()
+                ToggleRow(
+                    title = appString(R.string.settings_section_bill_format),
+                    options = listOf(
+                        appString(R.string.bill_format_pdf_short) to (billFormat == BillFormat.PDF),
+                        appString(R.string.bill_format_receipt_short) to (billFormat == BillFormat.RECEIPT),
+                    ),
+                    onSelect = { viewModel.setBillFormat(if (it == 0) BillFormat.PDF else BillFormat.RECEIPT) },
+                    help = appString(R.string.bill_format_help),
+                )
             }
             SettingsSection(appString(R.string.settings_section_backup)) {
                 BackupSection(viewModel)
             }
-            SettingsSection(appString(R.string.settings_section_about)) {
-                InfoRow(appString(R.string.settings_app_version), BuildConfig.VERSION_NAME)
-                HorizontalDivider()
-                InfoRow(appString(R.string.settings_storage), appString(R.string.settings_storage_value))
+            Text(
+                "D Almeda Store · " + appString(R.string.settings_app_version) + " " + BuildConfig.VERSION_NAME,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** The shop shown like a profile: a round initial, the name large, the details under it. */
+@Composable
+private fun ShopProfileCard(shop: com.dalmeda.store.data.bill.ShopDetails, onEdit: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = AppTheme.cardBorder,
+    ) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    shop.name.trim().firstOrNull()?.uppercase() ?: "D",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
             }
-            SettingsSection(appString(R.string.settings_section_build)) {
-                BuildPhase.entries.forEachIndexed { i, phase ->
-                    if (i > 0) HorizontalDivider()
-                    PhaseRow(phase)
-                }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(shop.name, style = MaterialTheme.typography.titleLarge)
+                if (shop.address.isNotBlank()) Text(shop.address, style = MaterialTheme.typography.bodyMedium)
+                if (shop.address2.isNotBlank()) Text(shop.address2, style = MaterialTheme.typography.bodyMedium)
+                if (shop.phone.isNotBlank()) Text(appString(R.string.shop_mobile_line, shop.phoneDisplay), style = MaterialTheme.typography.bodyMedium)
+                if (shop.email.isNotBlank()) Text(shop.email, style = MaterialTheme.typography.bodyMedium)
+                if (shop.upiId.isNotBlank()) Text(appString(R.string.shop_upi_line, shop.upiId), style = MaterialTheme.typography.bodyMedium)
+                if (shop.payQrFile.isNotBlank()) Text(appString(R.string.shop_qr_added), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onEdit, contentPadding = PaddingValues(0.dp)) { Text(appString(R.string.action_edit)) }
             }
         }
     }
 }
 
-/** Mirrors docs/PROGRESS.md. Update `done` as each phase ships. */
-private enum class BuildPhase(val title: String, val done: Boolean) {
-    P1("1 · App foundation & navigation", true),
-    P2("2 · Customers", true),
-    P3("3 · Credit ledger & payments", true),
-    P4("4 · Price list", true),
-    P5("5 · Dashboard & reports", true),
-    PB("Billing & PDF bills", true),
-    P6("6 · Backup & export", false),
-    P7("7 · Multi-device sync", false),
-    P8("8 · App lock & polish", false),
-}
-
+/** A title with a segmented toggle under it. [options] are (label, isSelected). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LanguageRow(label: String, selected: Boolean, onSelect: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+private fun ToggleRow(
+    title: String,
+    options: List<Pair<String, Boolean>>,
+    onSelect: (Int) -> Unit,
+    help: String? = null,
+) {
+    Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, (label, selected) ->
+                SegmentedButton(
+                    selected = selected,
+                    onClick = { onSelect(i) },
+                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                ) { Text(label, maxLines = 1) }
+            }
+        }
+        if (help != null) {
+            Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -194,41 +218,10 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            border = AppTheme.cardBorder,
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { content() }
         }
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun PhaseRow(phase: BuildPhase) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = if (phase.done) Icons.Filled.CheckCircle else Icons.Outlined.Info,
-            contentDescription = if (phase.done) "Done" else "Pending",
-            tint = if (phase.done) AppTheme.ledger.payment else MaterialTheme.colorScheme.outline,
-        )
-        Text(phase.title, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

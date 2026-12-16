@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 /** What the Share button sends: the A4 PDF, or the slim black-and-white receipt image. */
 enum class BillFormat { PDF, RECEIPT }
 
+/** Screen colours. AMOLED is pure black, easiest on the battery on OLED phones. Bills and receipts stay white. */
+enum class ThemeMode { LIGHT, DARK, AMOLED }
+
 /**
  * Small app preferences. Language is English unless the user picks Kannada in Settings;
  * the phone's own language is never consulted. Stored in SharedPreferences so it survives restarts.
@@ -98,7 +101,18 @@ class AppSettings(context: Context) {
         _billFormat.value = format
     }
 
+    private val _themeMode = MutableStateFlow(
+        runCatching { ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "") }.getOrDefault(ThemeMode.LIGHT)
+    )
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString(KEY_THEME, mode.name).apply()
+        _themeMode.value = mode
+    }
+
     private companion object {
+        const val KEY_THEME = "theme_mode"
         const val KEY_BILL_FORMAT = "bill_format"
         const val KEY_LANGUAGE = "language"
         const val KEY_SHOP_NAME = "shop_name"

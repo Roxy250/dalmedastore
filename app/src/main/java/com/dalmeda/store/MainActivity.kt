@@ -19,8 +19,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Language comes only from the saved Settings choice (English by default).
             val language by settings.language.collectAsStateWithLifecycle()
+            val themeMode by settings.themeMode.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalAppLanguage provides language) {
-                DAlmedaTheme {
+                DAlmedaTheme(themeMode) {
                     AppRoot()
                 }
             }

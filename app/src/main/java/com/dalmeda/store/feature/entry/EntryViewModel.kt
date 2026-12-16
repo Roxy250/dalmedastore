@@ -11,6 +11,7 @@ import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.core.time.TimeProvider
 import com.dalmeda.store.data.customer.Customer
 import com.dalmeda.store.data.customer.CustomerRepository
+import com.dalmeda.store.data.customer.QuickCustomerResult
 import com.dalmeda.store.data.customer.CustomerSummary
 import com.dalmeda.store.data.ledger.EntryItem
 import com.dalmeda.store.data.ledger.EntryRules
@@ -229,6 +230,32 @@ class EntryViewModel(
         _customerQuery.value = value.take(60)
     }
 
+    /** Name of a customer just added from the search box; the screen shows a toast and clears it. */
+    var customerAddedName by mutableStateOf<String?>(null)
+        private set
+
+    fun clearCustomerAdded() {
+        customerAddedName = null
+    }
+
+    /** Rush-hour shortcut: add (or pick, if the name already exists) a customer from the typed name. */
+    fun quickAddCustomer(name: String) {
+        viewModelScope.launch {
+            when (val r = customers.quickCreate(name)) {
+                is QuickCustomerResult.Created -> {
+                    state = state.copy(customer = r.customer, balanceBefore = Money.ZERO, customerError = false)
+                    _customerQuery.value = ""
+                    customerAddedName = r.customer.name
+                }
+                is QuickCustomerResult.Existing -> {
+                    state = state.copy(customer = r.customer, balanceBefore = ledger.getBalance(r.customer.id), customerError = false)
+                    _customerQuery.value = ""
+                }
+                QuickCustomerResult.Invalid -> Unit
+            }
+        }
+    }
+
     fun selectCustomer(summary: CustomerSummary) {
         state = state.copy(customer = summary.customer, balanceBefore = summary.balance, customerError = false)
         _customerQuery.value = ""
@@ -286,8 +313,8 @@ class EntryViewModel(
     }
 
     /** For an item that is not in the Price List. Called from the dialog, which stays open if this is invalid. */
-    suspend fun addCustomItem(name: String, price: String, unit: String?, quantity: String, saveToList: Boolean): CustomItemResult =
-        buildCustomItem(products, name, price, unit, quantity, saveToList)
+    suspend fun addCustomItem(name: String, quantity: String, price: String): CustomItemResult =
+        buildCustomItem(products, name, quantity, price)
 
     fun onCustomItemAdded(item: DraftItem) {
         // Show the whole list again, so the item just saved is visible in the picker.

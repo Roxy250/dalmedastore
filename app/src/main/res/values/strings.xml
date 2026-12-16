@@ -80,8 +80,7 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_section_about">About</string>
-    <string name="settings_section_build">Build status</string>
-    <string name="settings_app_version">App version</string>
+        <string name="settings_app_version">App version</string>
     <string name="settings_storage">Storage</string>
     <string name="settings_storage_value">On this device only (offline)</string>
 
@@ -355,4 +354,16 @@
     <string name="bill_format_help">Chooses what the Share button sends. The other format is always in the bill\'s ⋮ menu.</string>
     <string name="bill_share_as_receipt">Share as receipt image</string>
     <string name="bill_share_as_pdf">Share as PDF</string>
+    <string name="customer_quick_add">Add \u201c%1$s\u201d as new customer</string>
+    <string name="customer_added_toast">%1$s added. You can add phone and photo later.</string>
+    <string name="photo_tap_hint">Tap the photo to change it</string>
+    <string name="quick_item_quantity">Quantity (optional, e.g. 100 g)</string>
+    <string name="quick_item_price">Price for this line</string>
+    <string name="settings_section_appearance">Appearance &amp; bills</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_amoled">AMOLED</string>
+    <string name="bill_format_pdf_short">A4 · Colour</string>
+    <string name="bill_format_receipt_short">Slim · Black &amp; white</string>
 </resources>

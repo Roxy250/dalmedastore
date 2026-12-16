@@ -164,6 +164,18 @@ object KannadaTerms {
         R.string.restore_done to "ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ: %1\$d ಗ್ರಾಹಕರು, %2\$d ಲೆಕ್ಕದ ದಾಖಲೆ, %3\$d ಬಿಲ್, %4\$d ಸರಕು.",
         R.string.restore_not_backup to "ಅದು D Almeda Store ಬ್ಯಾಕಪ್ ಅಲ್ಲ.",
         R.string.restore_newer to "ಈ ಬ್ಯಾಕಪ್ ಹೊಸ ಆವೃತ್ತಿಯ ಆ್ಯಪ್‌ನಿಂದ ಮಾಡಲಾಗಿದೆ. ಮೊದಲು ಆ್ಯಪ್ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ.",
+        R.string.settings_section_appearance to "ರೂಪ ಮತ್ತು ಬಿಲ್",
+        R.string.settings_theme to "ಥೀಮ್",
+        R.string.theme_light to "ಬೆಳಕು",
+        R.string.theme_dark to "ಕತ್ತಲು",
+        R.string.theme_amoled to "ಕಪ್ಪು (AMOLED)",
+        R.string.bill_format_pdf_short to "A4 · ಬಣ್ಣ",
+        R.string.bill_format_receipt_short to "ಸ್ಲಿಮ್ · ಕಪ್ಪು-ಬಿಳುಪು",
+        R.string.customer_quick_add to "“%1\$s” ಅನ್ನು ಹೊಸ ಗ್ರಾಹಕರಾಗಿ ಸೇರಿಸಿ",
+        R.string.customer_added_toast to "%1\$s ಸೇರಿಸಲಾಗಿದೆ. ಫೋನ್ ಮತ್ತು ಫೋಟೋ ನಂತರ ಸೇರಿಸಬಹುದು.",
+        R.string.photo_tap_hint to "ಫೋಟೋ ಬದಲಿಸಲು ಅದನ್ನು ಒತ್ತಿ",
+        R.string.quick_item_quantity to "ಪ್ರಮಾಣ (ಐಚ್ಛಿಕ, ಉದಾ. 100 g)",
+        R.string.quick_item_price to "ಈ ಸಾಲಿನ ಬೆಲೆ",
         R.string.restore_failed to "ಬ್ಯಾಕಪ್ ಮರುಸ್ಥಾಪಿಸಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಈಗಿನ ಮಾಹಿತಿ ಬದಲಾಗಿಲ್ಲ.",
     )
 }

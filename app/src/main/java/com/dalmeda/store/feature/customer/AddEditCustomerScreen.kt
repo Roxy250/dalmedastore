@@ -1,5 +1,10 @@
 package com.dalmeda.store.feature.customer
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
 import com.dalmeda.store.ui.i18n.appString
 import android.content.ActivityNotFoundException
 import android.widget.Toast
@@ -26,7 +31,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -108,11 +112,6 @@ fun AddEditCustomerScreen(
             AppTopBar(
                 title = appString(if (state.isEdit) R.string.customer_edit_title else R.string.customer_new_title),
                 onBack = tryExit,
-                actions = {
-                    TextButton(onClick = { viewModel.save() }, enabled = !state.isSaving && !state.isLoading) {
-                        Text(appString(R.string.action_save))
-                    }
-                },
             )
         },
     ) { padding ->
@@ -289,6 +288,7 @@ private fun CustomerForm(
     }
 }
 
+/** The photo, centred. Tapping it opens a small menu: take a photo, choose from the gallery, or remove it. */
 @Composable
 private fun PhotoSection(
     state: AddEditCustomerUiState,
@@ -301,30 +301,34 @@ private fun PhotoSection(
         is PhotoState.Staged -> p.file
         PhotoState.None -> null
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    var menu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(contentAlignment = Alignment.Center) {
-            CustomerAvatar(initials = state.initials, photoFile = photoFile, size = 88.dp)
-            if (state.isProcessingPhoto) CircularProgressIndicator(modifier = Modifier.size(40.dp))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onTakePhoto, enabled = !state.isProcessingPhoto) {
-                    Text(appString(R.string.photo_take))
-                }
-                OutlinedButton(onClick = onChoosePhoto, enabled = !state.isProcessingPhoto) {
-                    Text(appString(R.string.photo_choose))
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .clickable(enabled = !state.isProcessingPhoto) { menu = true },
+            ) {
+                CustomerAvatar(initials = state.initials, photoFile = photoFile, size = 112.dp)
+            }
+            if (state.isProcessingPhoto) CircularProgressIndicator(modifier = Modifier.size(44.dp))
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(appString(R.string.photo_take)) }, onClick = { menu = false; onTakePhoto() })
+                DropdownMenuItem(text = { Text(appString(R.string.photo_choose)) }, onClick = { menu = false; onChoosePhoto() })
+                if (state.photo != PhotoState.None) {
+                    DropdownMenuItem(
+                        text = { Text(appString(R.string.photo_remove), color = MaterialTheme.colorScheme.error) },
+                        onClick = { menu = false; onRemove() },
+                    )
                 }
             }
-            if (state.photo != PhotoState.None) {
-                TextButton(onClick = onRemove, enabled = !state.isProcessingPhoto) {
-                    Text(appString(R.string.photo_remove))
-                }
-            }
         }
+        Text(
+            appString(R.string.photo_tap_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 

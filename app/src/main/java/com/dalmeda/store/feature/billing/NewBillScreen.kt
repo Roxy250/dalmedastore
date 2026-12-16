@@ -1,5 +1,16 @@
 package com.dalmeda.store.feature.billing
 
+import androidx.compose.runtime.remember
+import com.dalmeda.store.feature.entry.partialPanelHeight
+import com.dalmeda.store.feature.entry.ProductPickerPanel
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import com.dalmeda.store.ui.theme.AppTheme
 import com.dalmeda.store.core.money.Money
 import androidx.activity.compose.BackHandler
@@ -51,7 +62,6 @@ import com.dalmeda.store.di.AppViewModelProvider
 import com.dalmeda.store.feature.entry.CustomItemDialog
 import com.dalmeda.store.feature.entry.CustomerPicker
 import com.dalmeda.store.feature.entry.ItemRow
-import com.dalmeda.store.feature.entry.ProductPickerSheet
 import com.dalmeda.store.feature.entry.addedQuantities
 import com.dalmeda.store.ui.components.AppTopBar
 import com.dalmeda.store.ui.components.BalanceLabel
@@ -68,12 +78,20 @@ import java.time.ZoneId
 fun NewBillScreen(
     onBack: () -> Unit,
     onGenerated: (billId: String, wasEdit: Boolean) -> Unit,
-    onAddCustomer: () -> Unit,
+    onAddCustomer: (String) -> Unit,
     viewModel: NewBillViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state = viewModel.state
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var customName by rememberSaveable { mutableStateOf<String?>(null) }
+    val addedContext = LocalContext.current
+    val addedText = viewModel.customerAddedName?.let { appString(R.string.customer_added_toast, it) }
+    LaunchedEffect(addedText) {
+        if (addedText != null) {
+            Toast.makeText(addedContext, addedText, Toast.LENGTH_LONG).show()
+            viewModel.clearCustomerAdded()
+        }
+    }
     var autoOpened by rememberSaveable { mutableStateOf(false) }
     var askDiscard by rememberSaveable { mutableStateOf(false) }
     // Leaving with items on the bill asks first, so a stray back tap doesn't lose them.
@@ -83,9 +101,13 @@ fun NewBillScreen(
     val customerResults by viewModel.customerResults.collectAsStateWithLifecycle()
 
     // Once the customer is chosen, go straight to picking products: that is always the next step.
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(state.customer?.id, state.isLoading) {
         if (state.customer != null && state.items.isEmpty() && !autoOpened) {
             autoOpened = true
+            // Let the keyboard close and the bill form settle first, so the two animations don't fight.
+            focusManager.clearFocus()
+            delay(320)
             showPicker = true
         }
     }
@@ -112,35 +134,50 @@ fun NewBillScreen(
                 onSelect = viewModel::selectCustomer,
                 showError = state.customerError,
                 onAddCustomer = onAddCustomer,
+                onQuickAdd = viewModel::quickAddCustomer,
                 modifier = Modifier.padding(padding),
             )
-            else -> BillForm(state, viewModel, onOpenPicker = { showPicker = true }, modifier = Modifier.padding(padding))
+            else -> {
+                var anchorBottomPx by remember { mutableIntStateOf(-1) }
+                var containerTopPx by remember { mutableIntStateOf(0) }
+                BoxWithConstraints(
+                    Modifier
+                        .padding(padding)
+                        .fillMaxSize()
+                        .onGloballyPositioned { containerTopPx = it.boundsInRoot().top.toInt() },
+                ) {
+                    BillForm(
+                        state, viewModel,
+                        onOpenPicker = { showPicker = true },
+                        onCreditAnchor = { anchorBottomPx = it },
+                    )
+                    val query by viewModel.productQuery.collectAsStateWithLifecycle()
+                    val category by viewModel.productCategory.collectAsStateWithLifecycle()
+                    val categories by viewModel.categories.collectAsStateWithLifecycle()
+                    val products by viewModel.productResults.collectAsStateWithLifecycle()
+                    ProductPickerPanel(
+                        visible = showPicker,
+                        containerHeight = maxHeight,
+                        partialHeight = partialPanelHeight(maxHeight, anchorBottomPx, containerTopPx),
+                        query = query,
+                        onQueryChange = viewModel::onProductQueryChange,
+                        categories = categories,
+                        selectedCategory = category,
+                        onCategoryChange = viewModel::onProductCategoryChange,
+                        products = products,
+                        addedQuantities = state.items.addedQuantities(),
+                        onPick = { product, milli -> viewModel.addProduct(product, milli) },
+                        onAddCustom = { customName = it },
+                        onDismiss = { showPicker = false },
+                    )
+                }
+            }
         }
-    }
-
-    if (showPicker) {
-        val query by viewModel.productQuery.collectAsStateWithLifecycle()
-        val category by viewModel.productCategory.collectAsStateWithLifecycle()
-        val categories by viewModel.categories.collectAsStateWithLifecycle()
-        val products by viewModel.productResults.collectAsStateWithLifecycle()
-        ProductPickerSheet(
-            query = query,
-            onQueryChange = viewModel::onProductQueryChange,
-            categories = categories,
-            selectedCategory = category,
-            onCategoryChange = viewModel::onProductCategoryChange,
-            products = products,
-            addedQuantities = state.items.addedQuantities(),
-            onPick = { product, milli -> viewModel.addProduct(product, milli) },
-            onAddCustom = { customName = it },
-            onDismiss = { showPicker = false },
-        )
     }
 
     customName?.let { initial ->
         CustomItemDialog(
             initialName = initial,
-            canSaveToList = true,
             onSubmit = viewModel::addCustomItem,
             onAdded = { item -> viewModel.onCustomItemAdded(item); customName = null },
             onDismiss = { customName = null },
@@ -171,6 +208,7 @@ private fun BillForm(
     state: NewBillUiState,
     viewModel: NewBillViewModel,
     onOpenPicker: () -> Unit,
+    onCreditAnchor: (bottomRootPx: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val customer = state.customer ?: return
@@ -277,8 +315,12 @@ private fun BillForm(
                 appString(if (state.addToCredit) R.string.bill_edit_note_credit else R.string.bill_edit_note_plain),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.onGloballyPositioned { onCreditAnchor(it.boundsInRoot().bottom.toInt()) },
             )
-        } else Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        } else Card(
+            modifier = Modifier.onGloballyPositioned { onCreditAnchor(it.boundsInRoot().bottom.toInt()) },
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) {
             Row(
                 Modifier
                     .fillMaxWidth()

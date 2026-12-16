@@ -1,5 +1,9 @@
 package com.dalmeda.store.feature.entry
 
+import com.dalmeda.store.data.customer.CustomerName
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,61 +56,72 @@ sealed interface CustomItemResult {
 }
 
 /**
- * Builds a bill/credit line for something that is not in the Price List (name, price, optional unit, quantity).
- * With [saveToList] it is also kept in the Price List and the line points at that product, so it shows up in the
- * picker as added. A name that is already there gets this price as one more price instead of a duplicate.
+ * Emergency quick item: just a name, a quantity label and the price the customer pays for the line.
+ * Nothing is calculated. "Ginger", "100g", "10" becomes the bill line "Ginger 100g" at ₹10 (one line, one price),
+ * and the same item is kept in the Price List at that price so it can be fixed properly later.
  */
 suspend fun buildCustomItem(
     products: ProductRepository,
     name: String,
-    priceText: String,
-    unit: String?,
     quantityText: String,
-    saveToList: Boolean,
+    priceText: String,
 ): CustomItemResult {
-    val input = ProductInput(name, priceText, unit.orEmpty(), null)
-    val (valid, errors) = ProductRules.validate(input)
-    val quantityMilli = Quantity.parseWithUnit(quantityText.ifBlank { "1" }, valid?.unit)
-    if (valid == null || quantityMilli == null) {
-        return CustomItemResult.Invalid(errors, badQuantity = quantityMilli == null)
+    val qty = quantityText.trim()
+    val label = when {
+        qty.isEmpty() || qty == "1" -> ""
+        qty.all { it.isDigit() || it == '.' } -> " × $qty"
+        else -> " $qty"
     }
+    val fullName = CustomerName.clean(name + label)
+    val input = ProductInput(fullName, priceText, "", null)
+    val (valid, errors) = ProductRules.validate(input)
+    if (valid == null) return CustomItemResult.Invalid(errors, badQuantity = false)
     var productId: String? = null
-    if (saveToList) {
-        when (val saved = products.saveOrAddPrice(input)) {
-            is ProductSaveResult.Invalid -> return CustomItemResult.Invalid(saved.errors, badQuantity = false)
-            is ProductSaveResult.Saved -> productId = saved.id
-        }
+    when (val saved = products.saveOrAddPrice(input)) {
+        is ProductSaveResult.Invalid -> return CustomItemResult.Invalid(saved.errors, badQuantity = false)
+        is ProductSaveResult.Saved -> productId = saved.id
     }
     return CustomItemResult.Added(
         DraftItem(
             key = UUID.randomUUID().toString(),
             productId = productId,
             name = valid.name,
-            unit = valid.unit,
+            unit = null,
             unitPrice = valid.price,
-            quantityText = Quantity.format(quantityMilli),
+            quantityText = Quantity.format(Quantity.ONE),
         )
     )
 }
 
-/** "Item not in the list": name, price, unit, quantity, and whether to also keep it in the Price List. */
+/** "Item not in the list": three boxes, nothing else. The item is added to the bill and kept in the Price List. */
 @Composable
 fun CustomItemDialog(
     initialName: String,
-    canSaveToList: Boolean,
-    onSubmit: suspend (name: String, price: String, unit: String?, quantity: String, save: Boolean) -> CustomItemResult,
+    onSubmit: suspend (name: String, quantity: String, price: String) -> CustomItemResult,
     onAdded: (DraftItem) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
+    var quantity by rememberSaveable { mutableStateOf("") }
     var price by rememberSaveable { mutableStateOf("") }
-    var unit by rememberSaveable { mutableStateOf<String?>(null) }
-    var quantity by rememberSaveable { mutableStateOf("1") }
-    var save by rememberSaveable { mutableStateOf(true) }
     var errors by remember { mutableStateOf<ProductErrors?>(null) }
-    var badQuantity by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val priceFocus = remember { FocusRequester() }
+    val submit: () -> Unit = {
+        if (!working) {
+            working = true
+            scope.launch {
+                when (val r = onSubmit(name, quantity, price)) {
+                    is CustomItemResult.Added -> onAdded(r.item)
+                    is CustomItemResult.Invalid -> {
+                        errors = r.errors
+                        working = false
+                    }
+                }
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -115,15 +130,14 @@ fun CustomItemDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it.take(ProductRules.MAX_NAME + 5); errors = null },
+                    onValueChange = { name = it.take(ProductRules.MAX_NAME); errors = null },
                     label = { Text(appString(R.string.field_product_name)) },
                     isError = errors?.name != null,
                     supportingText = {
                         when (errors?.name) {
                             ProductNameError.REQUIRED -> Text(appString(R.string.error_name_required))
                             ProductNameError.TOO_LONG -> Text(appString(R.string.error_name_too_long))
-                            ProductNameError.DUPLICATE -> Text(appString(R.string.custom_item_duplicate))
-                            null -> Unit
+                            else -> Unit
                         }
                     },
                     singleLine = true,
@@ -131,9 +145,17 @@ fun CustomItemDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
+                    value = quantity,
+                    onValueChange = { quantity = it.take(12) },
+                    label = { Text(appString(R.string.quick_item_quantity)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
                     value = price,
                     onValueChange = { price = it.filter { c -> c.isDigit() || c == '.' }.take(10); errors = null },
-                    label = { Text(appString(R.string.custom_item_price)) },
+                    label = { Text(appString(R.string.quick_item_price)) },
                     prefix = { Text("₹") },
                     isError = errors?.price != null,
                     supportingText = {
@@ -150,51 +172,13 @@ fun CustomItemDialog(
                         }
                     },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(priceFocus),
                 )
-                Text(appString(R.string.custom_item_unit), style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ProductRules.COMMON_UNITS.forEach { u ->
-                        FilterChip(selected = unit == u, onClick = { unit = if (unit == u) null else u; badQuantity = false }, label = { Text(u) })
-                    }
-                }
-                OutlinedTextField(
-                    value = quantity,
-                    onValueChange = { quantity = it.filter { c -> c.isDigit() || c == '.' || c.lowercaseChar() in "kgml " }.take(12); badQuantity = false },
-                    label = { Text(appString(R.string.custom_item_quantity)) },
-                    isError = badQuantity,
-                    supportingText = { if (badQuantity) Text(appString(R.string.error_quantity)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (canSaveToList) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = save, onCheckedChange = { save = it })
-                        Text(appString(R.string.custom_item_save), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
             }
         },
-        confirmButton = {
-            TextButton(
-                enabled = !working,
-                onClick = {
-                    working = true
-                    scope.launch {
-                        when (val r = onSubmit(name, price, unit, quantity, save && canSaveToList)) {
-                            is CustomItemResult.Added -> onAdded(r.item)
-                            is CustomItemResult.Invalid -> {
-                                errors = r.errors
-                                badQuantity = r.badQuantity
-                                working = false
-                            }
-                        }
-                    }
-                },
-            ) { Text(appString(R.string.custom_item_add)) }
-        },
+        confirmButton = { TextButton(enabled = !working, onClick = submit) { Text(appString(R.string.custom_item_add)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(appString(R.string.action_cancel)) } },
     )
 }

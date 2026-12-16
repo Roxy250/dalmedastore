@@ -10,6 +10,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
+/** Result of adding a customer from just a typed name (rush-hour shortcut). */
+sealed interface QuickCustomerResult {
+    data class Created(val customer: Customer) : QuickCustomerResult
+    /** Someone with exactly this name already exists, so no duplicate was made. */
+    data class Existing(val customer: Customer) : QuickCustomerResult
+    data object Invalid : QuickCustomerResult
+}
+
 /**
  * All customer reads and writes go through here. Screens never touch the DAO.
  */
@@ -41,6 +49,21 @@ class CustomerRepository(
     suspend fun findPossibleDuplicates(valid: ValidCustomer, excludeId: String?): List<Customer> =
         dao.findPossibleDuplicates(valid.nameNormalized, valid.phone, excludeId ?: "")
             .map { it.toDomain() }
+
+    /**
+     * Adds a customer from a typed name only; phone, photo and the rest can be added later.
+     * An existing (not archived) customer with the same name is returned instead of making a duplicate.
+     */
+    suspend fun quickCreate(rawName: String): QuickCustomerResult {
+        if (rawName.none { it.isLetter() }) return QuickCustomerResult.Invalid
+        val valid = CustomerValidator.validate(CustomerInput(rawName, "", "", "")).first ?: return QuickCustomerResult.Invalid
+        val same = dao.findPossibleDuplicates(valid.nameNormalized, null, "")
+            .firstOrNull { !it.archived && it.nameNormalized == valid.nameNormalized }
+        if (same != null) return QuickCustomerResult.Existing(same.toDomain())
+        val id = newId()
+        create(id, valid, null)
+        return QuickCustomerResult.Created(getCustomer(id)!!)
+    }
 
     /** Inserts a new customer with a pre-generated [id] (so a photo can be filed under it first). */
     suspend fun create(id: String, valid: ValidCustomer, photoFileName: String?) {

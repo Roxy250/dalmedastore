@@ -50,9 +50,9 @@ fun AppNavHost(
             composable<EntryRoute> {
                 EntryScreen(
                     onDone = { navController.popBackStack() },
-                    onAddCustomer = {
+                    onAddCustomer = { typed ->
                         // Leave the empty entry form; the new customer's page has Give credit / Receive payment.
-                        navController.navigate(AddEditCustomerRoute()) {
+                        navController.navigate(AddEditCustomerRoute(prefill = typed.ifBlank { null })) {
                             popUpTo<EntryRoute> { inclusive = true }
                         }
                     },
@@ -106,8 +106,8 @@ fun AppNavHost(
                             else popUpTo<NewBillRoute> { inclusive = true }
                         }
                     },
-                    onAddCustomer = {
-                        navController.navigate(AddEditCustomerRoute()) {
+                    onAddCustomer = { typed ->
+                        navController.navigate(AddEditCustomerRoute(prefill = typed.ifBlank { null })) {
                             popUpTo<NewBillRoute> { inclusive = true }
                         }
                     },

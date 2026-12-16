@@ -91,6 +91,9 @@ class SettingsViewModel(
     val billFormat: StateFlow<BillFormat> = settings.billFormat
     fun setBillFormat(format: BillFormat) = settings.setBillFormat(format)
 
+    val themeMode: StateFlow<com.dalmeda.store.core.settings.ThemeMode> = settings.themeMode
+    fun setThemeMode(mode: com.dalmeda.store.core.settings.ThemeMode) = settings.setThemeMode(mode)
+
     var shopForm by mutableStateOf<ShopForm?>(null)
         private set
 
