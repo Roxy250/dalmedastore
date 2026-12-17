@@ -1,5 +1,9 @@
 package com.dalmeda.store.feature.pricelist
 
+import com.dalmeda.store.data.product.Barcode
+import com.dalmeda.store.ui.components.rememberBarcodeScanner
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import com.dalmeda.store.ui.i18n.appString
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -118,11 +122,19 @@ fun PriceListScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
+            val searchScanner = rememberBarcodeScanner()
+            val searchContext = LocalContext.current
             SearchField(
                 query = query,
                 onQueryChange = viewModel::onQueryChange,
                 placeholder = appString(R.string.search_products_hint),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                onScan = {
+                    searchScanner.scan(
+                        onResult = { code -> viewModel.onQueryChange(Barcode.normalise(code).orEmpty()) },
+                        onFailure = { Toast.makeText(searchContext, R.string.scan_failed, Toast.LENGTH_LONG).show() },
+                    )
+                },
             )
             if (categories.isNotEmpty()) {
                 CategoryChips(categories, selected, viewModel::selectCategory)
@@ -217,9 +229,9 @@ private fun ProductRow(product: Product, categoryName: String?, onClick: (() -> 
                 product.price.format() + (product.unit?.let { " / $it" } ?: ""),
                 style = AmountTextStyle,
             )
-            if (product.extraPrices.isNotEmpty()) {
+            if (product.variants.size > 1) {
                 Text(
-                    appString(R.string.product_more_prices, product.extraPrices.size),
+                    appString(R.string.product_more_prices, product.variants.size - 1),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -327,7 +339,14 @@ private fun ProductDialog(form: ProductForm, categories: List<Category>, viewMod
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                ExtraPricesEditor(form, viewModel)
+                val scanner = rememberBarcodeScanner()
+                val scanContext = LocalContext.current
+                VariantsEditor(form, viewModel, onScan = { index ->
+                    scanner.scan(
+                        onResult = { code -> viewModel.setBarcode(index, code) },
+                        onFailure = { Toast.makeText(scanContext, R.string.scan_failed, Toast.LENGTH_LONG).show() },
+                    )
+                })
                 OutlinedTextField(
                     value = form.unit,
                     onValueChange = { v -> viewModel.updateForm { it.copy(unit = v.take(ProductRules.MAX_UNIT)) } },

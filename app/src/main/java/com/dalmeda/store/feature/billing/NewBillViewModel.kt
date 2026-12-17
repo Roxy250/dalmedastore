@@ -1,5 +1,6 @@
 package com.dalmeda.store.feature.billing
 
+import com.dalmeda.store.data.product.Barcode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -188,8 +189,27 @@ class NewBillViewModel(
     }
 
     /** For an item that is not in the Price List. Called from the dialog, which stays open if this is invalid. */
-    suspend fun addCustomItem(name: String, quantity: String, price: String): CustomItemResult =
-        buildCustomItem(products, name, quantity, price)
+    suspend fun addCustomItem(name: String, quantity: String, price: String, barcode: String = ""): CustomItemResult =
+        buildCustomItem(products, name, quantity, price, barcode)
+
+    /**
+     * A scanned or typed barcode. A known one adds that exact variant (one unit); [onFound] gets the printed
+     * name. An unknown one goes to [onUnknown] so the screen can offer to add it as a new item.
+     */
+    fun onBarcode(raw: String, onFound: (String) -> Unit, onUnknown: (String) -> Unit) {
+        val code = Barcode.normalise(raw) ?: return
+        viewModelScope.launch {
+            val hit = products.findByBarcode(code)
+            if (hit == null) {
+                onUnknown(code)
+            } else {
+                val line = hit.first.forVariant(hit.second)
+                addProduct(line)
+                _productQuery.value = ""
+                onFound(line.name)
+            }
+        }
+    }
 
     fun onCustomItemAdded(item: DraftItem) {
         // Show the whole list again, so the item just saved is visible in the picker.

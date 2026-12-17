@@ -122,3 +122,10 @@ by picking them; open Reports (calendar icon on Ledger) and share today's summar
 - Customer form: centred photo with tap menu (take / gallery / remove); only the bottom Save button.
 - Settings: shop profile card on top, Theme (Light / Dark / AMOLED), Language and Bill format as toggles, small version text at the bottom, build-status card removed.
 - Next (0.10.0): product variants with optional barcodes (DB v8), barcode lookup in billing; scanner trial app first.
+
+## Update 0.10.0 (not compiled in the authoring environment — build in Android Studio)
+- DB v8: `product_variants` (label, price, optional barcode, sort order). Every product has at least one variant; the first is the default (its price is cached in `products.price_paise`). Old prices and "other prices" migrate automatically; old backups (v7 and older) are converted on restore.
+- Barcodes: normalised (UPC-A stored as EAN-13), NULL when empty, unique among active products, wrong check digit only warns.
+- Product form: variants editor (label, price, barcode, scan icon). Billing: choose a variant ("Name (Label)" is printed on bills), scan icon beside search (Google code scanner), Enter on 8+ digits looks up the barcode (works with Bluetooth/USB scanners), unknown barcode offers "Add item" with the barcode saved on it. Price List search also takes a scan.
+- Bulk tiers apply only to the default variant.
+- Tests: 87 JVM tests; instrumented migration test 7→8 added (needs `app/schemas/.../7.json` and `8.json` from a build).

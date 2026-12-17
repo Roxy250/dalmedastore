@@ -224,3 +224,6 @@ other format is always available from the bill's menu.
 
 **ADR-031 — Other prices stay a column.** Raised to 20 values in `products.extra_prices`; a variants table is
 not needed because a variant is only a price.
+
+### ADR: Variants replace "other prices"
+A product's selling options live in `product_variants`; `products.price_paise` caches the default variant's price for sorting and list display. Variant rows are rewritten on every product save (bills keep their own copy of name and price, so no row references a variant id). Barcode uniqueness is a unique index plus a repository check that gives a readable error; removing a product clears its barcodes. The legacy `extra_prices` column is kept empty (SQLite cannot drop it cheaply).

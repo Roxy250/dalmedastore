@@ -94,6 +94,11 @@ fun EntryScreen(
     val state = viewModel.state
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var customName by rememberSaveable { mutableStateOf<String?>(null) }
+    var customBarcode by rememberSaveable { mutableStateOf<String?>(null) }
+    val barcode = rememberBarcodeActions(
+        lookup = viewModel::onBarcode,
+        onAddNew = { code -> customBarcode = code; customName = "" },
+    )
     val addedContext = LocalContext.current
     val addedText = viewModel.customerAddedName?.let { appString(R.string.customer_added_toast, it) }
     LaunchedEffect(addedText) {
@@ -166,6 +171,8 @@ fun EntryScreen(
                     addedQuantities = state.items.addedQuantities(),
                     onPick = { product, milli -> viewModel.addProduct(product, milli) },
                     onAddCustom = { customName = it },
+                    onBarcode = barcode.submit,
+                    onScan = barcode.scan,
                     onDismiss = { showPicker = false },
                 )
             }
@@ -175,9 +182,10 @@ fun EntryScreen(
     customName?.let { initial ->
         CustomItemDialog(
             initialName = initial,
-            onSubmit = viewModel::addCustomItem,
-            onAdded = { item -> viewModel.onCustomItemAdded(item); customName = null },
-            onDismiss = { customName = null },
+            onSubmit = { n, q, pr -> viewModel.addCustomItem(n, q, pr, customBarcode.orEmpty()) },
+            onAdded = { item -> viewModel.onCustomItemAdded(item); customName = null; customBarcode = null },
+            onDismiss = { customName = null; customBarcode = null },
+            barcode = customBarcode,
         )
     }
 

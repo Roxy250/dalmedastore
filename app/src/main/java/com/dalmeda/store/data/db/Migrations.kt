@@ -116,5 +116,36 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+    /**
+     * v7 → v8: variants. Every product gets a default variant holding its price; each old extra price becomes a
+     * further variant. products.extra_prices is emptied (the column stays; SQLite cannot drop it cheaply).
+     */
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `product_variants` (`id` TEXT NOT NULL, `product_id` TEXT NOT NULL, " +
+                    "`label` TEXT NOT NULL DEFAULT '', `price_paise` INTEGER NOT NULL, `barcode` TEXT, " +
+                    "`sort_order` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_product_variants_product_id` ON `product_variants` (`product_id`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_product_variants_barcode` ON `product_variants` (`barcode`)")
+            val rows = ArrayList<Triple<String, Long, String>>()
+            db.query("SELECT id, price_paise, extra_prices FROM products").use { c ->
+                while (c.moveToNext()) rows += Triple(c.getString(0), c.getLong(1), c.getString(2) ?: "")
+            }
+            val now = System.currentTimeMillis()
+            for ((id, price, extras) in rows) {
+                com.dalmeda.store.data.product.ProductRules.legacyPrices(price, extras).forEachIndexed { i, paise ->
+                    db.execSQL(
+                        "INSERT INTO `product_variants` (`id`, `product_id`, `label`, `price_paise`, `barcode`, `sort_order`, `created_at`, `updated_at`) " +
+                            "VALUES (?, ?, '', ?, NULL, ?, ?, ?)",
+                        arrayOf<Any>(java.util.UUID.randomUUID().toString(), id, paise, i, now, now),
+                    )
+                }
+            }
+            db.execSQL("UPDATE `products` SET `extra_prices` = ''")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
 }

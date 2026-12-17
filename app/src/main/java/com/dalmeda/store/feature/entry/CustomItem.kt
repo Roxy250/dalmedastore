@@ -1,5 +1,6 @@
 package com.dalmeda.store.feature.entry
 
+import com.dalmeda.store.data.product.Variant
 import com.dalmeda.store.data.customer.CustomerName
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -65,6 +66,7 @@ suspend fun buildCustomItem(
     name: String,
     quantityText: String,
     priceText: String,
+    barcode: String = "",
 ): CustomItemResult {
     val qty = quantityText.trim()
     val label = when {
@@ -73,7 +75,7 @@ suspend fun buildCustomItem(
         else -> " $qty"
     }
     val fullName = CustomerName.clean(name + label)
-    val input = ProductInput(fullName, priceText, "", null)
+    val input = ProductInput(fullName, priceText, "", null, barcode = barcode)
     val (valid, errors) = ProductRules.validate(input)
     if (valid == null) return CustomItemResult.Invalid(errors, badQuantity = false)
     var productId: String? = null
@@ -100,6 +102,8 @@ fun CustomItemDialog(
     onSubmit: suspend (name: String, quantity: String, price: String) -> CustomItemResult,
     onAdded: (DraftItem) -> Unit,
     onDismiss: () -> Unit,
+    /** A scanned barcode that matched nothing; it is saved on the new item. */
+    barcode: String? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var quantity by rememberSaveable { mutableStateOf("") }
@@ -128,6 +132,12 @@ fun CustomItemDialog(
         title = { Text(appString(R.string.custom_item_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (barcode != null) {
+                    Text(appString(R.string.barcode_new_item, barcode), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                errors?.barcodeUsedBy?.let {
+                    Text(appString(R.string.error_barcode_used, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(ProductRules.MAX_NAME); errors = null },
@@ -239,11 +249,11 @@ fun QuickQuantityChips(unit: String?, onPick: (milli: Long) -> Unit, modifier: M
     }
 }
 
-/** "Which price?" for an item that is sold at more than one price (₹10 soap, ₹35 soap). */
+/** "Which one?" for an item sold in several variants (Lux Soap Small ₹10, Large ₹35). */
 @Composable
 fun PriceChoiceDialog(
     product: Product,
-    onChosen: (Money) -> Unit,
+    onChosen: (Variant) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -253,10 +263,13 @@ fun PriceChoiceDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(appString(R.string.price_dialog_title), style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    product.allPrices.forEach { price ->
+                    product.variants.forEach { v ->
                         AssistChip(
-                            onClick = { onChosen(price) },
-                            label = { Text(price.format() + (product.unit?.let { " / $it" } ?: ""), style = MaterialTheme.typography.titleMedium) },
+                            onClick = { onChosen(v) },
+                            label = {
+                                val text = (if (v.label.isBlank()) "" else v.label + " ") + v.price.format() + (product.unit?.let { " / $it" } ?: "")
+                                Text(text, style = MaterialTheme.typography.titleMedium)
+                            },
                         )
                     }
                 }

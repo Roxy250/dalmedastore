@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dalmeda.store.R
 import com.dalmeda.store.data.ledger.Quantity
+import com.dalmeda.store.data.product.Barcode
 import com.dalmeda.store.data.product.Category
 import com.dalmeda.store.data.product.Product
 import com.dalmeda.store.ui.components.SearchField
@@ -99,6 +100,10 @@ fun BoxScope.ProductPickerPanel(
     addedQuantities: Map<String, Long>,
     onPick: (Product, quantityMilli: Long) -> Unit,
     onAddCustom: (initialName: String) -> Unit,
+    /** A typed or Bluetooth/USB-scanned barcode (Enter in the search box), or one read by the camera. */
+    onBarcode: (String) -> Unit,
+    /** Opens the camera scanner. */
+    onScan: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AnimatedVisibility(
@@ -130,9 +135,9 @@ fun BoxScope.ProductPickerPanel(
         choosingPrice?.let { product ->
             PriceChoiceDialog(
                 product = product,
-                onChosen = { price ->
+                onChosen = { variant ->
                     choosingPrice = null
-                    chosen(product.copy(price = price, extraPrices = emptyList(), bulkTiers = if (price == product.price) product.bulkTiers else emptyList()))
+                    chosen(product.forVariant(variant))
                 },
                 onDismiss = { choosingPrice = null },
             )
@@ -196,7 +201,13 @@ fun BoxScope.ProductPickerPanel(
                     onQueryChange = onQueryChange,
                     placeholder = appString(R.string.search_products_hint),
                     // Enter on a name that matches nothing: add it as a quick item.
-                    onSearch = { if (products.isEmpty() && query.any { it.isLetter() }) onAddCustom(query.trim()) },
+                    onSearch = {
+                        when {
+                            Barcode.looksLikeBarcode(query) -> onBarcode(query)
+                            products.isEmpty() && query.any { it.isLetter() } -> onAddCustom(query.trim())
+                        }
+                    },
+                    onScan = onScan,
                     modifier = Modifier
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                         .onFocusChanged { if (it.isFocused) expanded = true },
@@ -247,7 +258,10 @@ fun BoxScope.ProductPickerPanel(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { if (p.extraPrices.isNotEmpty()) choosingPrice = p else chosen(p) }
+                                .clickable {
+                                    if (p.hasSeveralVariants) choosingPrice = p
+                                    else chosen(p.variants.firstOrNull()?.let { v -> p.forVariant(v) } ?: p)
+                                }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -263,7 +277,7 @@ fun BoxScope.ProductPickerPanel(
                                 }
                             }
                             Text(
-                                p.allPrices.joinToString(" · ") { it.format() } + (p.unit?.let { " / $it" } ?: ""),
+                                p.variants.ifEmpty { listOf(null) }.joinToString(" · ") { v -> (v?.price ?: p.price).format() } + (p.unit?.let { " / $it" } ?: ""),
                                 style = AmountTextStyle,
                             )
                         }

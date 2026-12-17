@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,48 +28,121 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dalmeda.store.R
+import com.dalmeda.store.data.product.Barcode
 import com.dalmeda.store.data.product.ProductRules
+import com.dalmeda.store.ui.components.BarcodeIcon
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.dalmeda.store.data.product.TierInput
 import com.dalmeda.store.ui.i18n.appString
 
-/** Other prices of the same item as removable chips (₹20 ✕  ₹35 ✕), plus a box to add one more. */
+/**
+ * Variants of an item: the default one is the main price above (optionally with a label and barcode here),
+ * further ones are rows of label, price and barcode, e.g. "Small ₹10", "Large ₹35".
+ */
 @Composable
-fun ExtraPricesEditor(form: ProductForm, viewModel: PriceListViewModel) {
-    var typed by remember { mutableStateOf("") }
-    var bad by remember { mutableStateOf(false) }
-    val prices = (ProductRules.parseExtraPrices(form.extraPrices, null) ?: emptyList())
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(appString(R.string.field_extra_prices), style = MaterialTheme.typography.labelLarge)
-        if (prices.isNotEmpty()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                prices.forEach { p ->
-                    InputChip(
-                        selected = false,
-                        onClick = { viewModel.removeExtraPrice(p.toPlainString()) },
-                        label = { Text(p.format()) },
-                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = appString(R.string.action_remove)) },
-                    )
-                }
+fun VariantsEditor(form: ProductForm, viewModel: PriceListViewModel, onScan: (index: Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(appString(R.string.variants_title), style = MaterialTheme.typography.labelLarge)
+        Text(
+            appString(R.string.variants_help),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        // Default variant: label and barcode (its price is the Price field above).
+        VariantFields(
+            title = appString(R.string.variant_default, form.price.ifBlank { "—" }),
+            label = form.label, price = null, barcode = form.barcode,
+            onLabel = { v -> viewModel.updateForm { it.copy(label = v.take(ProductRules.MAX_LABEL)) } },
+            onPrice = null,
+            onBarcode = { v -> viewModel.updateForm { it.copy(barcode = v.take(Barcode.MAX_LENGTH)) } },
+            onScan = { onScan(-1) },
+            onRemove = null,
+            error = form.errors.variants,
+        )
+        form.variants.forEachIndexed { i, row ->
+            VariantFields(
+                title = appString(R.string.variant_n, i + 2),
+                label = row.label, price = row.price, barcode = row.barcode,
+                onLabel = { v -> viewModel.changeVariantRow(i, row.copy(label = v.take(ProductRules.MAX_LABEL))) },
+                onPrice = { v -> viewModel.changeVariantRow(i, row.copy(price = v.filter { c -> c.isDigit() || c == '.' }.take(10))) },
+                onBarcode = { v -> viewModel.changeVariantRow(i, row.copy(barcode = v.take(Barcode.MAX_LENGTH))) },
+                onScan = { onScan(i) },
+                onRemove = { viewModel.removeVariantRow(i) },
+                error = form.errors.variants,
+            )
+        }
+        if (form.errors.variants) {
+            Text(appString(R.string.error_variants), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        form.errors.barcodeUsedBy?.let {
+            Text(appString(R.string.error_barcode_used, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        if (form.variants.size + 1 < ProductRules.MAX_VARIANTS) {
+            TextButton(onClick = viewModel::addVariantRow) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Text(appString(R.string.variant_add), modifier = Modifier.padding(start = 6.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun VariantFields(
+    title: String,
+    label: String,
+    price: String?,
+    barcode: String,
+    onLabel: (String) -> Unit,
+    onPrice: ((String) -> Unit)?,
+    onBarcode: (String) -> Unit,
+    onScan: () -> Unit,
+    onRemove: (() -> Unit)?,
+    error: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+            if (onRemove != null) {
+                IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, contentDescription = appString(R.string.action_remove)) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(
-                value = typed,
-                onValueChange = { v -> typed = v.filter { c -> c.isDigit() || c == '.' }.take(10); bad = false },
-                prefix = { Text("₹ ") },
-                placeholder = { Text(appString(R.string.field_extra_prices_help)) },
-                isError = bad || form.errors.extraPrices,
+                value = label,
+                onValueChange = onLabel,
+                label = { Text(appString(R.string.variant_label)) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { if (typed.isNotBlank()) { if (viewModel.addExtraPrice(typed)) typed = "" else bad = true } }) {
-                Icon(Icons.Filled.Add, contentDescription = appString(R.string.price_add))
+            if (price != null && onPrice != null) {
+                OutlinedTextField(
+                    value = price,
+                    onValueChange = onPrice,
+                    label = { Text(appString(R.string.field_price)) },
+                    prefix = { Text("₹") },
+                    isError = error && price.isBlank(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                    modifier = Modifier.weight(0.8f),
+                )
             }
         }
-        if (bad || form.errors.extraPrices) {
-            Text(appString(R.string.error_extra_prices), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
+        OutlinedTextField(
+            value = barcode,
+            onValueChange = onBarcode,
+            label = { Text(appString(R.string.variant_barcode)) },
+            supportingText = {
+                val code = Barcode.normalise(barcode)
+                if (code != null && !Barcode.checkDigitOk(code)) Text(appString(R.string.barcode_check_warning))
+            },
+            trailingIcon = {
+                IconButton(onClick = onScan) { Icon(BarcodeIcon, contentDescription = appString(R.string.scan_barcode)) }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

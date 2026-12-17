@@ -6,6 +6,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 import com.dalmeda.store.data.ledger.EntryType
 
 /**
@@ -93,10 +94,34 @@ data class ProductEntity(
     val archived: Boolean,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
-    /** Other prices of the same item (e.g. a ₹10 and a ₹35 soap), paise, comma separated. */
+    /** Old (v6/v7) extra prices. Since v8 prices live in product_variants; this stays empty. */
     @ColumnInfo(name = "extra_prices", defaultValue = "''") val extraPrices: String = "",
     /** Bulk prices, "3000:4800;5000:4600" (quantity in thousandths : paise). */
     @ColumnInfo(name = "bulk_tiers", defaultValue = "''") val bulkTiers: String = "",
+)
+
+/**
+ * A way an item is sold (v8). The variant with the lowest [sortOrder] is the product's default; its price is
+ * cached in products.price_paise. [barcode] is NULL (never '') when there is none, and unique across variants.
+ */
+@Entity(
+    tableName = "product_variants",
+    indices = [Index("product_id"), Index(value = ["barcode"], unique = true)],
+)
+data class VariantEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "product_id") val productId: String,
+    @ColumnInfo(defaultValue = "''") val label: String,
+    @ColumnInfo(name = "price_paise") val pricePaise: Long,
+    val barcode: String?,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
+data class ProductWithVariants(
+    @Embedded val product: ProductEntity,
+    @Relation(parentColumn = "id", entityColumn = "product_id") val variants: List<VariantEntity>,
 )
 
 // ---- Query results ----------------------------------------------------------------------------

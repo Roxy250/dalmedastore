@@ -188,6 +188,24 @@ class BackupManager(
                         sdb.insert(table, android.database.sqlite.SQLiteDatabase.CONFLICT_ABORT, values)
                     }
                 }
+                // Backups from before variants (v7 and older) carry prices on the product row: convert them.
+                if (version < 8) {
+                    val products = parsed.getValue("products")
+                    val now = System.currentTimeMillis()
+                    for (i in 0 until products.length()) {
+                        val row = products.getJSONObject(i)
+                        val prices = com.dalmeda.store.data.product.ProductRules.legacyPrices(
+                            row.optLong("price_paise"), row.optString("extra_prices", ""),
+                        )
+                        prices.forEachIndexed { n, paise ->
+                            sdb.execSQL(
+                                "INSERT INTO `product_variants` (`id`, `product_id`, `label`, `price_paise`, `barcode`, `sort_order`, `created_at`, `updated_at`) VALUES (?, ?, '', ?, NULL, ?, ?, ?)",
+                                arrayOf<Any>(java.util.UUID.randomUUID().toString(), row.getString("id"), paise, n, now, now),
+                            )
+                        }
+                        if (row.optString("extra_prices", "").isNotEmpty()) sdb.execSQL("UPDATE `products` SET `extra_prices` = '' WHERE `id` = ?", arrayOf<Any>(row.getString("id")))
+                    }
+                }
             })
 
             // Pictures and settings only after the database part succeeded.
@@ -270,13 +288,13 @@ class BackupManager(
 
     private companion object {
         const val FORMAT = 1
-        const val DB_VERSION = 7
+        const val DB_VERSION = 8
         const val MANIFEST = "manifest.json"
         const val SETTINGS = "settings.json"
 
         /** Parents before children: restore inserts in this order and deletes in the reverse order. */
         val TABLES = listOf(
-            "customers", "categories", "products",
+            "customers", "categories", "products", "product_variants",
             "ledger_entries", "ledger_entry_items",
             "bills", "bill_items",
         )

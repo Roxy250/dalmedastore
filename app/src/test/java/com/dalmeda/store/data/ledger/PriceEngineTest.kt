@@ -1,5 +1,6 @@
 package com.dalmeda.store.data.ledger
 
+import com.dalmeda.store.data.product.VariantInput
 import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.data.bill.BillItem
 import com.dalmeda.store.data.product.ProductInput
@@ -62,17 +63,11 @@ class PriceEngineTest {
         assertNull(ProductRules.parseTiers((1..6).map { TierInput("$it", "10") }, "kg"))
     }
 
-    @Test fun productValidationCarriesTiersAndExtraPrices() {
-        val ok = ProductRules.validate(ProductInput("Dal", "50", "kg", null, "55", listOf(TierInput("3", "48")))).first!!
+    @Test fun productValidationCarriesTiersAndVariants() {
+        val ok = ProductRules.validate(ProductInput("Dal", "50", "kg", null, listOf(VariantInput("", "55")), listOf(TierInput("3", "48")))).first!!
         assertEquals(listOf(4800L), ok.bulkTiers.map { it.price.paise })
-        assertEquals(listOf(5500L), ok.extraPrices.map { it.paise })
-        assertTrue(ProductRules.validate(ProductInput("Dal", "50", "kg", null, "", listOf(TierInput("3", "")))).second.tiers)
-    }
-
-    @Test fun manyExtraPricesAllowed() {
-        val many = (11..30).joinToString(" ")
-        assertEquals(20, ProductRules.parseExtraPrices(many, null)!!.size)
-        assertNull(ProductRules.parseExtraPrices((11..40).joinToString(" "), null))
+        assertEquals(listOf(5000L, 5500L), ok.variants.map { it.price.paise })
+        assertTrue(ProductRules.validate(ProductInput("Dal", "50", "kg", null, emptyList(), listOf(TierInput("3", "")))).second.tiers)
     }
 
     @Test fun billItemDiscountAndOldRowsLookUndiscounted() {

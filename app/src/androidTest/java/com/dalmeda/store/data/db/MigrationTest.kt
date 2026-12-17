@@ -101,9 +101,27 @@ class MigrationTest {
     }
 
     @Test
-    fun migrate_1_to_7_in_one_go() {
+    fun migrate_7_to_8_turns_prices_into_variants() {
+        helper.createDatabase(TEST_DB, 7).apply {
+            execSQL(
+                "INSERT INTO products (id, category_id, name, name_normalized, price_paise, unit, archived, created_at, updated_at, extra_prices, bulk_tiers) " +
+                    "VALUES ('p1', NULL, 'Lux soap', 'lux soap', 1000, 'pc', 0, 1, 1, '3500,2000', '')"
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(TEST_DB, 8, true, Migrations.MIGRATION_7_8)
+        val prices = ArrayList<Long>()
+        db.query("SELECT price_paise FROM product_variants WHERE product_id = 'p1' ORDER BY sort_order").use { c ->
+            while (c.moveToNext()) prices += c.getLong(0)
+        }
+        assertEquals(listOf(1000L, 2000L, 3500L), prices)
+        db.query("SELECT extra_prices FROM products WHERE id = 'p1'").use { c -> c.moveToFirst(); assertEquals("", c.getString(0)) }
+    }
+
+    @Test
+    fun migrate_1_to_8_in_one_go() {
         helper.createDatabase(TEST_DB, 1).close()
-        helper.runMigrationsAndValidate(TEST_DB, 7, true, *Migrations.ALL).close()
+        helper.runMigrationsAndValidate(TEST_DB, 8, true, *Migrations.ALL).close()
     }
 
     private companion object {

@@ -19,8 +19,8 @@ android {
         applicationId = "com.dalmeda.store"
         minSdk = 24          // Android 7.0+: covers older shop phones
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.9.0"
+        versionCode = 12
+        versionName = "0.10.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -73,6 +73,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.savedstate)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.exifinterface)
+    // Barcode scanning by Google Play services: no camera permission, tried in the Barcode Test app.
+    implementation(libs.gms.code.scanner)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 

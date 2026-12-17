@@ -1,5 +1,9 @@
 package com.dalmeda.store.data.ledger
 
+import com.dalmeda.store.data.ledger.BulkTier
+import com.dalmeda.store.data.product.Product
+import com.dalmeda.store.data.product.Variant
+import com.dalmeda.store.data.product.VariantInput
 import com.dalmeda.store.core.money.Money
 import com.dalmeda.store.data.product.ProductInput
 import com.dalmeda.store.data.product.ProductNameError
@@ -89,21 +93,45 @@ class ReportMathTest {
         assertNull(ProductRules.cleanCategoryName("x".repeat(31)))
     }
 
-    @Test fun extraPricesParsedSortedAndDeduplicated() {
-        val main = com.dalmeda.store.core.money.Money.ofRupees(10)
-        assertEquals(listOf(3500L, 5000L), ProductRules.parseExtraPrices("50, 35 35 10", main)!!.map { it.paise })
-        assertEquals(emptyList<Long>(), ProductRules.parseExtraPrices("  ", main)!!.map { it.paise })
-        assertNull(ProductRules.parseExtraPrices("abc", main))
-        assertNull(ProductRules.parseExtraPrices("0", main))
+    @Test fun variantsDefaultFirstAndBarcodesNormalised() {
+        val ok = ProductRules.validate(
+            ProductInput("Lux soap", "10", "pc", null, listOf(VariantInput("Large", "35", "036000291452")), label = "Small", barcode = "8901-234 567")
+        ).first!!
+        assertEquals(listOf("Small", "Large"), ok.variants.map { it.label })
+        assertEquals(listOf(10_00L, 35_00L), ok.variants.map { it.price.paise })
+        assertEquals(listOf("8901234567", "0036000291452"), ok.variants.map { it.barcode })
+        assertNull(ProductRules.validate(ProductInput("Tea", "5", "", null)).first!!.variants.single().barcode)
     }
 
-    @Test fun extraPricesStoredAndValidated() {
-        val ok = ProductRules.validate(ProductInput("Lux soap", "10", "pc", null, "35")).first!!
-        assertEquals(listOf(10_00L, 35_00L), ok.copy().let { listOf(it.price.paise) + it.extraPrices.map { m -> m.paise } })
-        val stored = ProductRules.encodePrices(ok.extraPrices)
-        assertEquals("3500", stored)
-        assertEquals(listOf(3500L), ProductRules.decodePrices(stored).map { it.paise })
-        assertEquals(emptyList<Long>(), ProductRules.decodePrices("").map { it.paise })
-        assertEquals(true, ProductRules.validate(ProductInput("Lux soap", "10", "pc", null, "x")).second.extraPrices)
+    @Test fun variantMayShareAPriceButNotBeIdentical() {
+        val same = ProductRules.validate(ProductInput("Soap", "10", "", null, listOf(VariantInput("Pink", "10")), label = "Blue"))
+        assertEquals(2, same.first!!.variants.size)
+        assertEquals(true, ProductRules.validate(ProductInput("Soap", "10", "", null, listOf(VariantInput("", "10")))).second.variants)
+    }
+
+    @Test fun badVariantRowsAndDuplicateBarcodesRejected() {
+        assertEquals(true, ProductRules.validate(ProductInput("Soap", "10", "", null, listOf(VariantInput("Big", "x")))).second.variants)
+        assertEquals(true, ProductRules.validate(ProductInput("Soap", "10", "", null, listOf(VariantInput("Big", "0")))).second.variants)
+        assertEquals(true, ProductRules.validate(ProductInput("Soap", "10", "", null, listOf(VariantInput("Big", "20", "123456789")), barcode = "123456789")).second.variants)
+        assertEquals(1, ProductRules.validate(ProductInput("Soap", "10", "", null, listOf(VariantInput("", "", "")))).first!!.variants.size)
+        val tooMany = (1..ProductRules.MAX_VARIANTS).map { VariantInput("v$it", "${10 + it}") }
+        assertEquals(true, ProductRules.validate(ProductInput("Soap", "10", "", null, tooMany)).second.variants)
+    }
+
+    @Test fun legacyPricesBecomeVariants() {
+        assertEquals(listOf(1000L, 2000L, 3500L), ProductRules.legacyPrices(1000L, "3500,2000,1000,x,3500"))
+        assertEquals(listOf(1000L), ProductRules.legacyPrices(1000L, ""))
+    }
+
+    @Test fun productNamesAndBulkOnlyForDefaultVariant() {
+        val d = Variant("a", "Small", Money(1000), null)
+        val l = Variant("b", "Large", Money(3500), "0036000291452")
+        val p = Product("p", null, "Lux Soap", d.price, "pc", listOf(d, l), listOf(BulkTier(3000L, Money(900))))
+        assertEquals("Lux Soap (Large)", p.forVariant(l).name)
+        assertEquals(3500L, p.forVariant(l).price.paise)
+        assertEquals(emptyList<BulkTier>(), p.forVariant(l).bulkTiers)
+        assertEquals(1, p.forVariant(d).bulkTiers.size)
+        assertEquals("Lux Soap", p.forVariant(Variant("c", "", Money(500), null)).name)
+        assertEquals(l, p.variantWithBarcode("0036000291452"))
     }
 }

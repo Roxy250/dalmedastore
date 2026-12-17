@@ -14,7 +14,9 @@ import com.dalmeda.store.data.product.ProductInput
 import com.dalmeda.store.data.product.ProductRepository
 import com.dalmeda.store.data.product.ProductRules
 import com.dalmeda.store.data.product.ProductSaveResult
+import com.dalmeda.store.data.product.Barcode
 import com.dalmeda.store.data.product.TierInput
+import com.dalmeda.store.data.product.VariantInput
 import com.dalmeda.store.data.ledger.Quantity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,7 +36,11 @@ data class ProductForm(
     val name: String = "",
     val price: String = "",
     val unit: String = "",
-    val extraPrices: String = "",
+    /** Label and barcode of the default variant (the main price above). */
+    val label: String = "",
+    val barcode: String = "",
+    /** Further variants. */
+    val variants: List<VariantInput> = emptyList(),
     val tiers: List<TierInput> = emptyList(),
     val categoryId: String? = null,
     val errors: ProductErrors = ProductErrors(),
@@ -98,7 +104,9 @@ class PriceListViewModel(
             name = product.name,
             price = product.price.toPlainString(),
             unit = product.unit.orEmpty(),
-            extraPrices = product.extraPrices.joinToString(", ") { it.toPlainString() },
+            label = product.variants.firstOrNull()?.label.orEmpty(),
+            barcode = product.variants.firstOrNull()?.barcode.orEmpty(),
+            variants = product.variants.drop(1).map { VariantInput(it.label, it.price.toPlainString(), it.barcode.orEmpty()) },
             tiers = product.bulkTiers.map { TierInput(Quantity.format(it.minQuantityMilli), it.price.toPlainString()) },
             categoryId = product.categoryId,
         )
@@ -112,26 +120,29 @@ class PriceListViewModel(
     private fun clearChangedErrors(old: ProductForm, new: ProductForm): ProductErrors = ProductErrors(
         name = if (old.name != new.name) null else new.errors.name,
         price = if (old.price != new.price) null else new.errors.price,
-        extraPrices = if (old.extraPrices != new.extraPrices) false else new.errors.extraPrices,
+        variants = if (old.variants != new.variants || old.label != new.label || old.barcode != new.barcode || old.price != new.price) false else new.errors.variants,
+        barcodeUsedBy = if (old.variants != new.variants || old.barcode != new.barcode) null else new.errors.barcodeUsedBy,
         tiers = if (old.tiers != new.tiers || old.unit != new.unit) false else new.errors.tiers,
     )
 
-    /** Adds a price to the "other prices" chips. Returns false if it is not a valid new price. */
-    fun addExtraPrice(text: String): Boolean {
-        val f = form ?: return false
-        val m = com.dalmeda.store.core.money.Money.parse(text) ?: return false
-        if (!m.isPositive) return false
-        val current = ProductRules.parseExtraPrices(f.extraPrices, null) ?: emptyList()
-        if (m in current || current.size >= ProductRules.MAX_EXTRA_PRICES) return false
-        updateForm { it.copy(extraPrices = (current + m).sorted().joinToString(", ") { p -> p.toPlainString() }) }
-        return true
+    fun addVariantRow() = updateForm {
+        if (it.variants.size + 1 >= ProductRules.MAX_VARIANTS) it else it.copy(variants = it.variants + VariantInput("", ""))
     }
 
-    fun removeExtraPrice(text: String) {
-        updateForm { f ->
-            val keep = f.extraPrices.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != text }
-            f.copy(extraPrices = keep.joinToString(", "))
-        }
+    fun changeVariantRow(index: Int, row: VariantInput) = updateForm { f ->
+        f.copy(variants = f.variants.mapIndexed { i, r -> if (i == index) row else r })
+    }
+
+    fun removeVariantRow(index: Int) = updateForm { f -> f.copy(variants = f.variants.filterIndexed { i, _ -> i != index }) }
+
+    /** A scanned or typed barcode for the default variant ([index] -1) or for further variant [index]. */
+    fun setBarcode(index: Int, code: String) {
+        val clean = Barcode.normalise(code).orEmpty()
+        if (index < 0) updateForm { it.copy(barcode = clean) } else changeVariantRowBarcode(index, clean)
+    }
+
+    private fun changeVariantRowBarcode(index: Int, clean: String) = updateForm { f ->
+        f.copy(variants = f.variants.mapIndexed { i, r -> if (i == index) r.copy(barcode = clean) else r })
     }
 
     fun addTierRow() = updateForm { if (it.tiers.size >= ProductRules.MAX_TIERS) it else it.copy(tiers = it.tiers + TierInput("", "")) }
@@ -152,7 +163,7 @@ class PriceListViewModel(
         form = f.copy(isSaving = true)
         viewModelScope.launch {
             try {
-                when (val r = repository.saveProduct(f.id, ProductInput(f.name, f.price, f.unit, f.categoryId, f.extraPrices, f.tiers))) {
+                when (val r = repository.saveProduct(f.id, ProductInput(f.name, f.price, f.unit, f.categoryId, f.variants, f.tiers, f.label, f.barcode))) {
                     is ProductSaveResult.Saved -> form = null
                     is ProductSaveResult.Invalid -> form = f.copy(errors = r.errors, isSaving = false)
                 }

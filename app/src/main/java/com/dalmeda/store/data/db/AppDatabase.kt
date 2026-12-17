@@ -18,6 +18,8 @@ import androidx.room.RoomDatabase
  *   3 — customers.aadhaar (optional)
  *   4 — bills, bill_items (Billing tab)
  *   5 — bills: updated_at, deleted_at, pay_upi, pay_note, pay_qr_file
+ *   6 — products.extra_prices · 7 — bulk tiers, list prices
+ *   8 — product_variants (each product has >= 1 variant, optional barcode)
  */
 @Database(
     entities = [
@@ -26,10 +28,11 @@ import androidx.room.RoomDatabase
         LedgerEntryItemEntity::class,
         CategoryEntity::class,
         ProductEntity::class,
+        VariantEntity::class,
         BillEntity::class,
         BillItemEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

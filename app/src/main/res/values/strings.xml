@@ -366,4 +366,21 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="bill_format_pdf_short">A4 · Colour</string>
     <string name="bill_format_receipt_short">Slim · Black &amp; white</string>
+    <string name="variants_title">Variants (optional)</string>
+    <string name="variants_help">For an item sold in sizes or at different prices, like Small \u20b910 and Large \u20b935. Each can have its own barcode.</string>
+    <string name="variant_default">Main variant · \u20b9%1$s</string>
+    <string name="variant_n">Variant %1$d</string>
+    <string name="variant_label">Label (e.g. Large)</string>
+    <string name="variant_barcode">Barcode (optional)</string>
+    <string name="variant_add">Add variant</string>
+    <string name="error_variants">Check the variants: each needs a price, two cannot be identical, and a barcode can be used only once.</string>
+    <string name="error_barcode_used">This barcode is already used by %1$s.</string>
+    <string name="barcode_check_warning">The check digit looks wrong. You can still save it.</string>
+    <string name="scan_barcode">Scan barcode</string>
+    <string name="scan_failed">Scanner not available. Check the internet once and try again.</string>
+    <string name="barcode_new_item">New barcode: %1$s</string>
+    <string name="barcode_unknown_title">Barcode not in the list</string>
+    <string name="barcode_unknown_body">No item has the barcode %1$s. Add it as a new item?</string>
+    <string name="barcode_unknown_add">Add item</string>
+    <string name="barcode_added_toast">Added: %1$s</string>
 </resources>
